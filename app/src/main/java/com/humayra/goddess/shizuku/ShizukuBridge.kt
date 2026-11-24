@@ -9,7 +9,7 @@ import rikka.shizuku.Shizuku
 
 object ShizukuBridge {
     @Volatile private var shell: IShellService? = null
-    @Volatile private val bindLock = kotlinx.coroutines.sync.Mutex(); private var pendingWait: CompletableDeferred<IShellService?>? = null
+    @Volatile private var pendingWait: CompletableDeferred<IShellService?>? = null
     private var boundArgs: Shizuku.UserServiceArgs? = null
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
