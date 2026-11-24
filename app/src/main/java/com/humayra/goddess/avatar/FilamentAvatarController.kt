@@ -1,6 +1,7 @@
 package com.humayra.goddess.avatar
 
 import android.content.Context
+import android.view.GestureDetector
 import android.opengl.Matrix
 import android.view.*
 import com.google.android.filament.*
