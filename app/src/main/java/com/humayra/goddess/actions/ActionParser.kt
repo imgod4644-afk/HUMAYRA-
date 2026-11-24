@@ -2,15 +2,16 @@ package com.humayra.goddess.actions
 
 import org.json.*
 
-data class ParsedAiReply(val spokenText: String, val actions: List<JSONObject>, val needsContinue: Boolean = false)
+data class ParsedAiReply(val spokenText: String, val actions: List<JSONObject>, val needsContinue: Boolean = false, val voiceText: String = spokenText)
 
 object ActionParser {
     private val contRegex = Regex("\\[\\[CONTINUE]]", RegexOption.IGNORE_CASE)
+    private val spkRegex = Regex("\\[\\[SPOKEN:\\s*([\\s\\S]*?)\\s*]]", RegexOption.IGNORE_CASE)
     fun parse(raw: String): ParsedAiReply {
         val cont = contRegex.containsMatchIn(raw)
-        var body = raw.replace(contRegex, "").trim()
+        var body = raw.replace(contRegex, "").trim(); val spkM = spkRegex.find(body); val voiceOut = spkM?.groupValues?.getOrNull(1)?.trim().orEmpty(); body = body.replace(spkRegex, "").trim()
         val idx = body.indexOf("[[ACTION", ignoreCase = true)
-        if (idx < 0) return ParsedAiReply(body, emptyList(), cont)
+        if (idx < 0) return ParsedAiReply(body, emptyList(), cont, voiceOut.ifBlank { body })
         val start = body.indexOf('[', idx + 2); val list = mutableListOf<JSONObject>()
         var end = -1
         if (start >= 0) {
@@ -32,6 +33,6 @@ object ActionParser {
             }
         }
         val clean = body.substring(0, idx).trim()
-        return ParsedAiReply(clean, list, cont)
+        return ParsedAiReply(clean, list, cont, voiceOut.ifBlank { clean })
     }
 }

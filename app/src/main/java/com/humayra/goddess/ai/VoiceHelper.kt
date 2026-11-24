@@ -26,29 +26,34 @@ object VoiceHelper {
             (l == "bn" || l == "en" || l == "hi") && mal.none { n.contains(it) }
         }.sortedByDescending { v -> (if (fem.any { v.name.lowercase().contains(it) }) 1000 else 0) + v.quality }
     }.getOrDefault(emptyList())
-    fun applyFemaleVoice(tts: TextToSpeech?, text: String, pitch: Float, speed: Float, prefVoice: String = "") {
-        if (tts == null) return
-        val loc = when {
-            Regex("[\\u0980-\\u09FF]").containsMatchIn(text) -> Locale("bn", "IN")
-            Regex("[\\u0900-\\u097F]").containsMatchIn(text) -> Locale("hi", "IN")
-            indWords.containsMatchIn(text) -> Locale("en", "IN")
-            else -> Locale.US
+    fun applyFemaleVoice(tts: TextToSpeech?, text: String, pitch: Float, speed: Float, prefVoice: String = "", forceLang: String = "AUTO"): Boolean {
+        if (tts == null) return false
+        val loc = when (forceLang.uppercase()) {
+            "BANGLA" -> Locale("bn", "IN"); "HINDI" -> Locale("hi", "IN")
+            "BANGLISH" -> Locale("en", "IN"); "ENGLISH" -> Locale.US
+            else -> when {
+                Regex("[\\u0980-\\u09FF]").containsMatchIn(text) -> Locale("bn", "IN")
+                Regex("[\\u0900-\\u097F]").containsMatchIn(text) -> Locale("hi", "IN")
+                indWords.containsMatchIn(text) -> Locale("en", "IN"); else -> Locale.US
+            }
         }
-        tts.language = loc
-        runCatching {
+        val pick: Voice? = runCatching {
             val all = tts.voices.orEmpty()
             val exact = if (prefVoice.isNotBlank()) all.firstOrNull { it.name == prefVoice } else null
-            val vs = all.filter { it.locale.language == loc.language }.ifEmpty { all.filter { it.locale.language == "en" } }
-            val cleanVs = vs.filter { v -> mal.none { v.name.lowercase().contains(it) } }.ifEmpty { vs }
-            val pick = exact ?: cleanVs.maxByOrNull { v ->
-                val n = v.name.lowercase()
-                val f = if (fem.any { n.contains(it) } || v.features?.any { it.contains("female", true) } == true) 1000 else 0
-                f + v.quality + (if (v.locale.country == loc.country) 50 else 0) + (if (!v.isNetworkConnectionRequired) 15 else 0)
+            if (exact != null) exact else {
+                val vs = all.filter { it.locale.language == loc.language }
+                val cleanFem = vs.filter { v ->
+                    val n = v.name.lowercase()
+                    mal.none { n.contains(it) } && (fem.any { n.contains(it) } || v.features?.any { it.contains("female", true) } == true)
+                }
+                cleanFem.maxByOrNull { v -> v.quality + (if (v.locale.country == loc.country) 50 else 0) + (if (!v.isNetworkConnectionRequired) 15 else 0) }
             }
-            if (pick != null) { tts.voice = pick; tts.language = pick.locale }
-        }
+        }.getOrNull()
+        if (pick == null) return false
+        tts.voice = pick; tts.language = pick.locale
         tts.setPitch(if (pitch in 0.99f..1.06f) 1.10f else pitch.coerceIn(0.85f, 1.35f))
         tts.setSpeechRate(if (speed in 1.00f..1.03f) 0.99f else speed.coerceIn(0.8f, 1.3f))
+        return true
     }
     suspend fun synthesizeToM4a(ctx: Context, rawText: String, pitch: Float, speed: Float, prefVoice: String = ""): File? {
         val text = cleanForSpeech(rawText); if (text.isBlank()) return null

@@ -1,7 +1,7 @@
 package com.humayra.goddess.actions
 
 import android.content.Context
-import com.humayra.goddess.storage.MemoryStore
+import com.humayra.goddess.storage.*
 import org.json.*
 
 object DirectCommandRouter {
@@ -10,32 +10,37 @@ object DirectCommandRouter {
         MemoryStore(ctx).getSkills().firstOrNull { low.contains(it.trigger.lowercase()) }?.let { sk ->
             return runCatching { val arr = JSONArray(sk.actionsJson); (0 until arr.length()).mapNotNull { arr.optJSONObject(it) } }.getOrDefault(emptyList())
         }
+        ShortcutStore(ctx).match(low)?.let { sc ->
+            if (sc.targetType == "app_pkg") return listOf(JSONObject().put("type", "open_app").put("app", sc.payload))
+            if (sc.targetType == "shizuku") return listOf(JSONObject().put("type", "shizuku_cmd").put("cmd", sc.payload))
+        }
+        if (low.contains(" and ") || low.contains(" then ") || low.contains(" এবং ") || low.contains(" আর ")) return emptyList()
         fun dc(s: String, v: String) = JSONObject().put("type", "device_control").put("setting", s).put("value", v)
-        val isOff = low.contains("off") || low.contains("disable") || low.contains("বন্ধ") || low.contains("অফ") || low.contains("band")
-        val isOn = low.contains("on") || low.contains("enable") || low.contains("চালু") || low.contains("অন") || low.contains("khol")
+        val isOff = Regex("\\b(off|disable|band|mute)\\b").containsMatchIn(low) || low.contains("বন্ধ") || low.contains("অফ")
+        val isOn = Regex("\\b(on|enable|khol)\\b").containsMatchIn(low) || low.contains("চালু") || low.contains("অন")
         val st = if (isOff) "off" else "on"
-        val list = mutableListOf<JSONObject>()
         if (isOn || isOff) when {
-            low.contains("mobile data") || low.contains("cellular") || low.contains("ডাটা") || low.contains("নেট") -> list.add(dc("mobile_data", st))
-            low.contains("dark mode") || low.contains("ডার্ক") -> list.add(dc("dark_mode", st))
-            low.contains("dnd") || low.contains("do not disturb") -> list.add(dc("dnd", st))
-            low.contains("auto rotate") || low.contains("rotation") -> list.add(dc("auto_rotate", st))
-            low.contains("battery saver") || low.contains("পাওয়ার সেভ") -> list.add(dc("battery_saver", st))
-            low.contains("airplane") || low.contains("flight mode") -> list.add(dc("airplane", st))
-            low.contains("hotspot") || low.contains("হটস্পট") -> list.add(dc("hotspot", st))
-            low.contains("wifi") || low.contains("ওয়াইফাই") -> list.add(JSONObject().put("type", "wifi").put("state", st))
-            low.contains("bluetooth") || low.contains("ব্লুটুথ") -> list.add(JSONObject().put("type", "bluetooth").put("state", st))
-            low.contains("vpn") -> list.add(JSONObject().put("type", "vpn_toggle").put("app", if (low.contains("proton")) "Proton VPN" else "").put("state", st))
+            low.contains("data") || low.contains("net") || low.contains("ডাটা") || low.contains("নেট") -> return listOf(dc("mobile_data", st))
+            low.contains("dark") || low.contains("ডার্ক") -> return listOf(dc("dark_mode", st))
+            low.contains("dnd") || low.contains("disturb") -> return listOf(dc("dnd", st))
+            low.contains("rotate") -> return listOf(dc("auto_rotate", st))
+            low.contains("battery saver") -> return listOf(dc("battery_saver", st))
+            low.contains("airplane") || low.contains("flight") -> return listOf(dc("airplane", st))
+            low.contains("hotspot") || low.contains("হটস্পট") -> return listOf(dc("hotspot", st))
+            low.contains("wifi") || low.contains("ওয়াইফাই") -> return listOf(JSONObject().put("type", "wifi").put("state", st))
+            low.contains("bt") || low.contains("bluetooth") || low.contains("ব্লুটুথ") -> return listOf(JSONObject().put("type", "bluetooth").put("state", st))
+            low.contains("vpn") -> return listOf(JSONObject().put("type", "vpn_toggle").put("app", if (low.contains("proton")) "Proton VPN" else "").put("state", st))
         }
-        if (list.isEmpty()) when {
-            low.contains("flashlight") || low.contains("torch") || low.contains("টর্চ") ->
-                list.add(JSONObject().put("type", "flashlight").put("state", if (isOff) "off" else if (isOn) "on" else "toggle"))
-            low.startsWith("open ") && t.length < 36 ->
-                list.add(JSONObject().put("type", "open_app").put("app", t.substring(5).trim()))
-            (low.contains("firefox") || low.contains("chrome") || low.contains("browser") || low.contains("focus")) -> { val br = if (low.contains("firefox") || low.contains("focus")) "firefox" else if (low.contains("chrome")) "chrome" else "default"; val q = if (low.contains("youtube")) "https://youtube.com" else t; list.add(JSONObject().put("type", "browser_search").put("browser", br).put("query", q)) }
-            (low.contains("youtube") || low.contains("ইউটিউব")) && !low.contains("firefox") && !low.contains("chrome") && (low.contains("search") || low.contains("play") || low.contains("খুঁজ") || low.contains("চালা")) ->
-                t.replace(Regex("(?i)(open|youtube|and|search|play|on|এ|খুলে|সার্চ|চালাও|করো)"), "").trim().takeIf { it.isNotBlank() }?.let { list.add(JSONObject().put("type", "youtube_play").put("query", it)) }
+        if (low.contains("torch") || low.contains("flashlight") || low.contains("টর্চ")) return listOf(JSONObject().put("type", "flashlight").put("state", if (isOff) "off" else if (isOn) "on" else "toggle"))
+        Regex("^(?:vol|volume|ভলিউম)\\s+(\\d{1,3})%?$").find(low)?.let { return listOf(JSONObject().put("type", "volume").put("stream", "media").put("level_percent", it.groupValues[1].toInt())) }
+        Regex("^(?:bri|brightness|ব্রাইটনেস)\\s+(\\d{1,3})%?$").find(low)?.let { return listOf(JSONObject().put("type", "brightness").put("level_percent", it.groupValues[1].toInt())) }
+        val appQ = when {
+            low.startsWith("open ") -> t.substring(5).trim()
+            low.startsWith("launch ") -> t.substring(7).trim()
+            low.endsWith(" খোলো") -> t.dropLast(5).trim()
+            else -> ""
         }
-        return list
+        if (appQ.isNotBlank()) { FuzzyMatch.bestPackage(ctx, appQ)?.let { ShortcutStore(ctx).learn(appQ, "app_pkg", it) }; return listOf(JSONObject().put("type", "open_app").put("app", appQ)) }
+        return emptyList()
     }
 }
