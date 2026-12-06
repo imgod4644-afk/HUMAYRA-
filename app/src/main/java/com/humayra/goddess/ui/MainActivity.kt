@@ -36,7 +36,7 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var cfg: AppConfig; private lateinit var mem: MemoryStore; private lateinit var stage: StageController
+    private lateinit var cfg: AppConfig; private lateinit var mem: MemoryStore; private lateinit var stage: StageHost
     private lateinit var tvName: TextView; private lateinit var tvHealth: TextView; private lateinit var tvStatus: TextView
     private lateinit var tvConvo: TextView; private lateinit var tvActionLog: TextView; private lateinit var btnMaster: TextView
     private lateinit var tab3d: TextView; private lateinit var tabChat: TextView; private lateinit var btnActionOrb: TextView
@@ -66,7 +66,8 @@ class MainActivity : AppCompatActivity() {
             val b = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
             val p = (8 * resources.displayMetrics.density).toInt(); v.setPadding(b.left + p, b.top + p / 2, b.right + p, b.bottom + p / 2); i
         }
-        stage = StageController(this, findViewById(R.id.webStage)).apply { init() }
+        stage = StageHost(this, findViewById(R.id.webStage), findViewById(R.id.filamentSurface))
+        findViewById<TextView>(R.id.tab3d).setOnLongClickListener { val p = getSharedPreferences("humayra_prefs", 0); p.edit().putBoolean("use_filament", !p.getBoolean("use_filament", false)).apply(); recreate(); true }
         tvName = findViewById(R.id.tvName); tvHealth = findViewById(R.id.tvHealthBadge); tvStatus = findViewById(R.id.tvStatus)
         tvConvo = findViewById(R.id.tvConversation); tvActionLog = findViewById(R.id.tvActionLog); btnMaster = findViewById(R.id.btnMaster)
         tab3d = findViewById(R.id.tab3d); tabChat = findViewById(R.id.tabChat); btnActionOrb = findViewById(R.id.btnActionOrb)
@@ -75,8 +76,8 @@ class MainActivity : AppCompatActivity() {
         imgWall = findViewById(R.id.imgStageWall); scrollConvo = findViewById(R.id.scrollConvo); etInput = findViewById(R.id.etInput); card3dReply = findViewById(R.id.card3dReply); tv3dReply = findViewById(R.id.tv3dReply); tvOrbReply = findViewById(R.id.tvOrbReply)
         initTts(); bindUi(); applyWallpaper(); ensureCareRunning(); handleIntent(intent); checkLockGate()
     }
-    override fun onStop() { super.onStop(); wasBg = true; runCatching { findViewById<WebView>(R.id.webStage).onPause() } }
-    override fun onStart() { super.onStart(); runCatching { findViewById<WebView>(R.id.webStage).onResume() }; if (wasBg && cfg.appLockEnabled && cfg.autoLockOnLeave) { wasBg = false; unlocked = false; checkLockGate() } }
+    override fun onStop() { super.onStop(); wasBg = true; runCatching { findViewById<WebView>(R.id.webStage).onPause(); stage.onPause() } }
+    override fun onStart() { super.onStart(); runCatching { findViewById<WebView>(R.id.webStage).onResume(); stage.onResume() }; if (wasBg && cfg.appLockEnabled && cfg.autoLockOnLeave) { wasBg = false; unlocked = false; checkLockGate() } }
     private fun applyFlags() { if (cfg.flagSecure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     private fun applyWallpaper() { val f = File(cfg.stageWallpaperPath); if (f.exists()) { imgWall.setImageBitmap(BitmapFactory.decodeFile(f.absolutePath)); imgWall.visibility = View.VISIBLE; stage.setWallpaper(true) } else { imgWall.visibility = View.GONE; stage.setWallpaper(false) } }
     private fun checkLockGate() {
@@ -323,5 +324,5 @@ class MainActivity : AppCompatActivity() {
         val id = i?.getStringExtra("edit_id") ?: return; val et = EditText(this).apply { setText(i.getStringExtra("edit_draft").orEmpty()) }
         AlertDialog.Builder(this).setTitle("✏️ Reply to ${i.getStringExtra("edit_sender")}").setView(et).setPositiveButton("Send") { _, _ -> HumayraNotificationService.sendReplyNow(this, id, et.text.toString()) }.setNegativeButton("Cancel", null).show()
     }
-    override fun onDestroy() { sr?.destroy(); tts?.shutdown(); super.onDestroy() }
+    override fun onDestroy() { runCatching { stage.release() }; sr?.destroy(); tts?.shutdown(); super.onDestroy() }
 }
