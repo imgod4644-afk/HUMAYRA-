@@ -52,7 +52,7 @@ class FilamentAvatarController(private val ctx: Context) {
             override fun onLongPress(e: MotionEvent) { setMotion(AvatarMotion.SMILE); onHold() }
         })
         surface.setOnTouchListener { _, ev -> gd.onTouchEvent(ev); mv.onTouchEvent(ev); true }
-        val lastPath = ctx.getSharedPreferences("humayra_cfg", 0).getString("active_avatar_path", "").orEmpty()
+        val lastPath = ctx.getSharedPreferences("humayra_prefs", 0).getString("active_avatar_path", "").orEmpty()
         if (lastPath.isNotBlank() && File(lastPath).exists()) loadFile(File(lastPath), AvatarSourceKind.USER_IMPORTED)
         resume()
     }

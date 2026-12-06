@@ -81,23 +81,24 @@ class CompanionCareService : Service() {
             val cfg = AppConfig(ctx); if (!cfg.masterEnabled) return
             val mem = MemoryStore(ctx); val now = System.currentTimeMillis(); var ch = false
             val up = mem.getReminders().map { r -> if (!r.done && r.triggerAtMs <= now) { ch = true; fireAlert(ctx, "⏰ Reminder", r.message, (r.id % 9000).toInt() + 100); r.copy(done = true) } else r }
-            if (ch) mem.saveReminders(up); if (!cfg.proactiveCare || now - cfg.lastCareAlertMs < 30 * 60_000L) return
-            val t = PhoneDoctorTelemetry.collect(ctx, false); val hr = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            if (ch) mem.saveReminders(up)
+            val intervalMs = cfg.checkInMinutes.coerceIn(10, 480) * 60_000L
+            val hr = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            if (!cfg.proactiveCare || PrivacyVoiceGuard.isQuietNow(cfg, hr) || now - cfg.lastCareAlertMs < intervalMs) return
+            val t = PhoneDoctorTelemetry.collect(ctx, false)
             val scrOn = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
             cfg.lastCareAlertMs = now; pickVariedMsg(ctx, cfg, t, hr, scrOn)?.let { fireAlert(ctx, "🌙 ${cfg.companionName}", it, 3001) }
         }
         private fun pickVariedMsg(ctx: Context, cfg: AppConfig, t: TelemetrySnapshot, hr: Int, scrOn: Boolean): String? {
             if (t.tempC > 39.0f) return "ফোন ${t.tempC}°C গরম হয়েছে, একটু রাখো!"
             if (t.batteryPct < 20 && t.chargingSource == "On Battery") return "ব্যাটারি ${t.batteryPct}%, চার্জার লাগাও!"
-            if (t.batteryPct >= 100 && t.chargingSource != "On Battery") return "চার্জ ১০০% ফুল, চার্জার খোলো!"
-            if (scrOn && hr in 0..4) return "রাত ${hr}টা বাজে—ঘুমাও এবার!"
-            if (!scrOn || hr !in 8..23) return null
-            val aiMsg = runBlocking { withTimeoutOrNull(12_000) {
-                if (HybridBrain.isOnline(ctx) && CloudAiClient.availableTargets(cfg).isNotEmpty())
-                    HybridBrain.ask(ctx, "Write ONE short casual check-in (max 15 words, human tone, time ${hr}:00, bat ${t.batteryPct}%, temp ${t.tempC}C).").first.take(120)
-                else null
-            } }
-            return aiMsg?.takeIf { it.isNotBlank() && !it.contains("Error", true) } ?: "ফোন ফিট (${t.batteryPct}%, ${t.tempC}°C) — পানি খেয়ে নাও 💧"
+            if (t.batteryPct >= 100 && t.chargingSource != "On Battery") return "চার্জ ১০০% ফুল!"
+            if (!scrOn || PrivacyVoiceGuard.isQuietNow(cfg, hr)) return null
+            val canCloud = cfg.cloudConsentGranted && cfg.brainMode != "OFFLINE" && HybridBrain.isOnline(ctx) && CloudAiClient.availableTargets(cfg).isNotEmpty()
+            val aiMsg = if (canCloud) runBlocking { withTimeoutOrNull(12_000) {
+                HybridBrain.ask(ctx, "Write ONE short casual check-in (max 15 words, time ${hr}:00, bat ${t.batteryPct}%, temp ${t.tempC}C).").first.take(120)
+            } } else null
+            return aiMsg?.takeIf { it.isNotBlank() && !it.contains("Error", true) } ?: "Phone fit (${t.batteryPct}%, ${t.tempC}°C) — Take care 💧"
         }
         fun fireAlert(ctx: Context, title: String, body: String, id: Int) {
             val cfg = AppConfig(ctx); val vis = if (cfg.lockScreenPrivacy) NotificationCompat.VISIBILITY_PRIVATE else NotificationCompat.VISIBILITY_PUBLIC

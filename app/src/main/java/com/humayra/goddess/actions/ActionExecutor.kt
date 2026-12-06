@@ -48,7 +48,7 @@ object ActionExecutor {
     private fun openApp(ctx: Context, name: String): String {
         val pkg = findPackage(ctx, name) ?: return "❌ অ্যাপ পাওয়া যায়নি: $name"
         val i = ctx.packageManager.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return "❌ খোলা যায়নি: $pkg"
-        ctx.startActivity(i); return "✅ Opened $name"
+        val pre = DeviceSettingsRedirect.applyPresetOnLaunch(ctx, pkg); ctx.startActivity(i); return "✅ Opened $name$pre"
     }
     private suspend fun runOne(ctx: Context, a: JSONObject, cb: ActionCallbacks): String = when (a.optString("type")) {
         "open_app" -> openApp(ctx, a.optString("app"))
@@ -116,7 +116,8 @@ object ActionExecutor {
         "pose" -> { cb.onPose(a.optString("pose", "wave")); "✅ Pose updated" }
         "watch_screen" -> { cb.onWatchScreen(a.optString("prompt", "Analyze screen")); "✅ Watching screen" }
         "whatsapp_draft" -> { cb.onWhatsAppDraftUpdate(a.optString("reply_id"), a.optString("message")); "✅ Draft ready" }
-        "device_control" -> deviceControl(ctx, a.optString("setting"), a.optString("value", "on"))
+        "device_control" -> DeviceSettingsRedirect.control(ctx, a.optString("setting"), a.optString("value", "on"))
+        "open_setting" -> DeviceSettingsRedirect.openExactSetting(ctx, a.optString("setting"))
         "wait_ms" -> { delay(a.optLong("ms", 700L).coerceIn(100L, 5000L)); "✅ Waited" }
         "open_intent" -> runCatching {
             val act = a.optString("action").ifBlank { Intent.ACTION_VIEW }

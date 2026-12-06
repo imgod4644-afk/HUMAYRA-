@@ -5,132 +5,125 @@ import android.app.*
 import android.content.*
 import android.content.pm.ServiceInfo
 import android.graphics.*
-import android.graphics.drawable.GradientDrawable
 import android.os.*
-import android.speech.*
-import android.util.TypedValue
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import android.view.*
 import android.widget.*
 import androidx.core.app.NotificationCompat
 import com.humayra.goddess.*
-import com.humayra.goddess.actions.*
-import com.humayra.goddess.ai.HybridBrain
-import com.humayra.goddess.storage.*
+import com.humayra.goddess.actions.ActionCallbacks
+import com.humayra.goddess.storage.AppConfig
 import com.humayra.goddess.ui.MainActivity
 import kotlinx.coroutines.*
-import java.util.Locale
+import kotlin.math.abs
 
 class FloatingOverlayService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var wm: WindowManager
     private var bubbleView: View? = null; private var cardView: View? = null
-    private lateinit var bubbleLp: WindowManager.LayoutParams; private lateinit var cardLp: WindowManager.LayoutParams
-    private var tts: android.speech.tts.TextToSpeech? = null; private var sr: SpeechRecognizer? = null
-    private var replyTv: TextView? = null; private var inputEt: EditText? = null
-    private var confirmRow: LinearLayout? = null; private var confirmTv: TextView? = null
-    private var pendingConfirm: (() -> Unit)? = null
-    override fun onBind(intent: Intent?): IBinder? = null
-    private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
+    private lateinit var bLp: WindowManager.LayoutParams; private lateinit var cLp: WindowManager.LayoutParams
+    private var tts: TextToSpeech? = null; private var ttsReady = false; private var sr: SpeechRecognizer? = null
+    private var replyTv: TextView? = null; private var modeBtn: Button? = null; private var muteBtn: Button? = null
+    private var inputEt: EditText? = null; private var confirmRow: LinearLayout? = null; private var confirmTv: TextView? = null
+    private var pendingConfirm: (() -> Unit)? = null; private var muted = false; private var driftJob: Job? = null
+    private var dx = 4; private var dy = 3
+    private fun b(t: String, f: () -> Unit) = OverlayHelper.btn(this, t, f)
+    override fun onBind(i: Intent?): IBinder? = null
     override fun onCreate() {
-        super.onCreate(); isRunning = true
-        val openPi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        super.onCreate(); isRunning = true; val cfg = AppConfig(this)
+        val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(this, HumayraApp.CH_CARE).setSmallIcon(R.drawable.ic_humayra_emblem)
-            .setContentTitle("${AppConfig(this).companionName} Floating").setContentText("Tap to open app").setContentIntent(openPi).build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startForeground(403, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else startForeground(403, n)
+            .setContentTitle("${cfg.companionName} (${cfg.overlayMode})").setContentText("Overlay • Tap to open").setContentIntent(pi).build()
+        if (Build.VERSION.SDK_INT >= 34) startForeground(403, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(403, n)
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        tts = android.speech.tts.TextToSpeech(this) { if (it == android.speech.tts.TextToSpeech.SUCCESS) tts?.language = Locale("bn", "BD") }
-        setupBubble(); setupCard()
+        tts = TextToSpeech(this) { ttsReady = it == TextToSpeech.SUCCESS }
+        setupBubble(); setupCard(); applyCfg(); startDrift()
     }
-
+    private fun applyCfg() {
+        val c = AppConfig(this); val b = OverlayHelper.safeBounds(this, wm); val sz = (OverlayHelper.dp(this, 54) * c.overlayScale.coerceIn(0.7f, 1.4f)).toInt()
+        bLp.width = sz; bLp.height = sz; bubbleView?.alpha = c.overlayAlpha.coerceIn(0.35f, 1f)
+        cardView?.alpha = c.overlayAlpha.coerceIn(0.45f, 1f); modeBtn?.text = c.overlayMode
+        if (c.overlayMovement == "DOCK") bLp.x = if (bLp.x < b.centerX()) b.left else (b.right - sz).coerceAtLeast(b.left)
+        OverlayHelper.clamp(bLp, b); bubbleView?.let { runCatching { wm.updateViewLayout(it, bLp) } }
+        toggleExpand(c.overlayMode == "TALK")
+    }
+    private fun startDrift() {
+        driftJob?.cancel(); driftJob = scope.launch {
+            while (isActive) {
+                val c = AppConfig(this@FloatingOverlayService); delay(if (c.overlayLowPowerFps) 1100L else 180L)
+                if (c.overlayMovement == "DRIFT" && c.overlayMode == "MINI" && bubbleView?.visibility == View.VISIBLE) {
+                    val b = OverlayHelper.safeBounds(this@FloatingOverlayService, wm); bLp.x += dx; bLp.y += dy
+                    if (bLp.x <= b.left || bLp.x >= b.right - bLp.width) dx = -dx
+                    if (bLp.y <= b.top || bLp.y >= b.bottom - bLp.height) dy = -dy
+                    OverlayHelper.clamp(bLp, b); bubbleView?.let { runCatching { wm.updateViewLayout(it, bLp) } }
+                }
+            }
+        }
+    }
     @SuppressLint("ClickableViewAccessibility")
     private fun setupBubble() {
-        val iv = ImageView(this).apply { setImageResource(R.drawable.ic_humayra_emblem); setPadding(dp(8), dp(8), dp(8), dp(8)); background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#E6131822")); setStroke(dp(2), Color.parseColor("#7C9CFF")) } }
-        bubbleLp = WindowManager.LayoutParams(dp(54), dp(54), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; x = 24; y = 260 }
-        var sx = 0f; var sy = 0f; var ix = 0; var iy = 0; var moved = false
+        val p = OverlayHelper.dp(this, 8); val s = OverlayHelper.dp(this, 54)
+        val iv = ImageView(this).apply { setImageResource(R.drawable.ic_humayra_emblem); setPadding(p, p, p, p); background = OverlayHelper.bg(this@FloatingOverlayService, "#E6131822", 0f, true) }
+        val y0 = OverlayHelper.dp(this, 110)
+        bLp = WindowManager.LayoutParams(s, s, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; x = p; y = y0 }
+        var sx = 0f; var sy = 0f; var ix = 0; var iy = 0; var mv = false
         iv.setOnTouchListener { _, e -> when (e.action) {
-            MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; ix = bubbleLp.x; iy = bubbleLp.y; moved = false; true }
-            MotionEvent.ACTION_MOVE -> { val dx = (e.rawX - sx).toInt(); val dy = (e.rawY - sy).toInt(); if (kotlin.math.abs(dx) > 8 || kotlin.math.abs(dy) > 8) { moved = true; bubbleLp.x = ix + dx; bubbleLp.y = iy + dy; wm.updateViewLayout(iv, bubbleLp) }; true }
-            MotionEvent.ACTION_UP -> { if (!moved) toggleExpand(true); true }
+            MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; ix = bLp.x; iy = bLp.y; mv = false; true }
+            MotionEvent.ACTION_MOVE -> { val ddx = (e.rawX - sx).toInt(); val ddy = (e.rawY - sy).toInt(); if (abs(ddx) > 8 || abs(ddy) > 8) { mv = true; bLp.x = ix + ddx; bLp.y = iy + ddy; OverlayHelper.clamp(bLp, OverlayHelper.safeBounds(this, wm)); wm.updateViewLayout(iv, bLp) }; true }
+            MotionEvent.ACTION_UP -> { if (!mv) toggleExpand(true) else if (AppConfig(this).overlayMovement == "DOCK") { val b = OverlayHelper.safeBounds(this, wm); bLp.x = if (bLp.x < b.centerX()) b.left else (b.right - bLp.width).coerceAtLeast(b.left); wm.updateViewLayout(iv, bLp) }; true }
             else -> false
         } }
-        bubbleView = iv; wm.addView(iv, bubbleLp)
+        bubbleView = iv; wm.addView(iv, bLp)
     }
     private fun setupCard() {
-        val cfg = AppConfig(this)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(Color.parseColor("#F0131822")); setStroke(dp(1), Color.parseColor("#7C9CFF")) } }
+        val c = AppConfig(this); val p12 = OverlayHelper.dp(this, 12); val p10 = OverlayHelper.dp(this, 10)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(p12, p10, p12, p10); background = OverlayHelper.bg(this@FloatingOverlayService, "#F0131822", OverlayHelper.dp(this@FloatingOverlayService, 18).toFloat()) }
         val hdr = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        val title = TextView(this).apply { text = "${cfg.companionName} ⚡"; setTextColor(Color.WHITE); textSize = 14f; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-        val btnWatch = Button(this).apply { text = "👁 Watch"; textSize = 11f; setOnClickListener { watchNow() } }
-        val btnMin = Button(this).apply { text = "—"; textSize = 12f; setOnClickListener { toggleExpand(false) } }
-        val btnOff = Button(this).apply { text = "✕"; textSize = 12f; setOnClickListener { stopSelf() } }
-        listOf(title, btnWatch, btnMin, btnOff).forEach { hdr.addView(it) }
-        replyTv = TextView(this).apply { text = "বলো বস, স্ক্রিন দেখব নাকি কোনো কাজ করব?"; setTextColor(Color.parseColor("#E2E8F0")); textSize = 13f; maxLines = 6; setPadding(0, dp(6), 0, dp(6)) }
+        val tt = TextView(this).apply { text = c.companionName; setTextColor(Color.WHITE); textSize = 14f; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+        modeBtn = b(c.overlayMode) { cycleMode() }; muteBtn = b("🔊") { muted = !muted; if (muted) tts?.stop(); muteBtn?.text = if (muted) "🔇" else "🔊" }
+        listOf(tt, modeBtn!!, muteBtn!!, b("—") { toggleExpand(false) }, b("✕") { stopSelf() }).forEach { hdr.addView(it) }
+        val p6 = OverlayHelper.dp(this, 6)
+        replyTv = TextView(this).apply { text = "Mini/Talk/Focus Ready"; setTextColor(Color.parseColor("#E2E8F0")); textSize = 13f; maxLines = 6; setPadding(0, p6, 0, p6) }
         confirmTv = TextView(this).apply { setTextColor(Color.parseColor("#F59E0B")); textSize = 12f; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-        val btnYes = Button(this).apply { text = "✅"; setOnClickListener { pendingConfirm?.invoke(); pendingConfirm = null; confirmRow?.visibility = View.GONE } }
-        val btnNo = Button(this).apply { text = "❌"; setOnClickListener { pendingConfirm = null; confirmRow?.visibility = View.GONE } }
-        confirmRow = LinearLayout(this).apply { visibility = View.GONE; addView(confirmTv); addView(btnYes); addView(btnNo) }
+        confirmRow = LinearLayout(this).apply { visibility = View.GONE; addView(confirmTv); addView(b("✅") { pendingConfirm?.invoke(); pendingConfirm = null; confirmRow?.visibility = View.GONE }); addView(b("❌") { pendingConfirm = null; confirmRow?.visibility = View.GONE }) }
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        inputEt = EditText(this).apply { hint = "কমান্ড লিখুন..."; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); textSize = 13f; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-        val btnMic = Button(this).apply { text = "🎤"; setOnClickListener { startMic() } }
-        val btnSend = Button(this).apply { text = "➤"; setOnClickListener { val t = inputEt?.text?.toString()?.trim().orEmpty(); if (t.isNotEmpty()) { inputEt?.setText(""); askOverlay(t, null) } } }
-        listOf(inputEt!!, btnMic, btnSend).forEach { row.addView(it) }
+        inputEt = EditText(this).apply { hint = "Command..."; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); textSize = 13f; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+        val send = b("➤") { val t = inputEt?.text?.toString()?.trim().orEmpty(); if (t.isNotEmpty()) { inputEt?.setText(""); askOverlay(t, null) } }
+        listOf(b("👁") { watchNow() }, inputEt!!, b("🎤") { sr = OverlayHelper.startMicSafe(this, sr, { replyTv?.text = it }) { askOverlay(it, null) } }, send).forEach { row.addView(it) }
         listOf(hdr, replyTv!!, confirmRow!!, row).forEach { root.addView(it) }
-        cardLp = WindowManager.LayoutParams(dp(310), -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = 110 }
-        cardView = root; root.visibility = View.GONE; wm.addView(root, cardLp)
+        val topY = OverlayHelper.safeBounds(this, wm).top + OverlayHelper.dp(this, 16)
+        cLp = WindowManager.LayoutParams(OverlayHelper.dp(this, 310), -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = topY }
+        cardView = root; root.visibility = View.GONE; wm.addView(root, cLp)
     }
-    private fun toggleExpand(show: Boolean) { bubbleView?.visibility = if (show) View.GONE else View.VISIBLE; cardView?.visibility = if (show) View.VISIBLE else View.GONE }
-
-    private fun watchNow() {
-        replyTv?.text = "স্ক্রিন দেখছি..."
-        ScreenCaptureService.captureBestFrame(this, "Analyze screen") { bytes ->
-            if (bytes == null && HumayraAccessibilityService.activeScreenText.isBlank()) replyTv?.text = "স্ক্রিন দেখা যায়নি—Accessibility বা ক্যাপচার পারমিশন দিন।"
-            else askOverlay("এখন আমার স্ক্রিনে কী চলছে সংক্ষেপে মজার/কার্যকরীভাবে বলো।", bytes)
-        }
+    private fun toggleExpand(show: Boolean) {
+        bubbleView?.visibility = if (show) View.GONE else View.VISIBLE; cardView?.visibility = if (show) View.VISIBLE else View.GONE
+        if (show && AppConfig(this).overlayMode == "FOCUS") replyTv?.text = "Focus Mode: Quiet (only approved alerts)"
     }
-
+    private fun cycleMode() {
+        val c = AppConfig(this); c.overlayMode = when (c.overlayMode) { "MINI" -> "TALK"; "TALK" -> "FOCUS"; else -> "MINI" }
+        modeBtn?.text = c.overlayMode; if (c.overlayMode == "FOCUS") { tts?.stop(); toggleExpand(false) } else toggleExpand(c.overlayMode == "TALK")
+    }
+    private fun watchNow() = OverlayHelper.watchSafe(this, { replyTv?.text = it }) { m, b -> askOverlay(m, b) }
     private fun askOverlay(msg: String, img: ByteArray?) {
         replyTv?.text = "Thinking..."
-        scope.launch {
-            val (raw, _) = HybridBrain.ask(this@FloatingOverlayService, msg, img)
-            val parsed = ActionParser.parse(raw); replyTv?.text = parsed.spokenText
-            MemoryStore(this@FloatingOverlayService).apply { appendHistory("user", msg); appendHistory("assistant", parsed.spokenText) }
-            speak(parsed.spokenText)
-            if (parsed.actions.isNotEmpty()) ActionExecutor.executeAll(this@FloatingOverlayService, parsed.actions, object : ActionCallbacks {
-                override fun onPose(pose: String) {}
-                override fun onWatchScreen(prompt: String) { watchNow() }
-                override fun onConfirmRequired(label: String, executeConfirmed: () -> Unit) {
-                    confirmTv?.text = label; pendingConfirm = executeConfirmed; confirmRow?.visibility = View.VISIBLE
-                }
-                override fun onWhatsAppDraftUpdate(replyId: String, message: String) {}
-                override fun onPreviewHtml(title: String, html: String) {}
-                override fun onDownloadAsset(kind: String) {}
-            })
-        }
+        scope.launch { OverlayHelper.runQuery(this@FloatingOverlayService, msg, img, ovCbs(), { replyTv?.text = it }) { OverlayHelper.speakSafe(this@FloatingOverlayService, tts, ttsReady, muted, it) { w -> replyTv?.append("\n$w") } } }
     }
-
-    private fun speak(t: String) {
-        val c = AppConfig(this); if (!c.readAloud) return
-        val sp = com.humayra.goddess.ai.VoiceHelper.cleanForSpeech(t); if (sp.isBlank()) return; com.humayra.goddess.ai.VoiceHelper.applyFemaleVoice(tts, sp, c.ttsPitch, c.ttsSpeed, c.preferredVoiceName)
-        tts?.speak(sp, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ov")
+    private fun ovCbs() = object : ActionCallbacks {
+        override fun onPose(pose: String) {}
+        override fun onWatchScreen(prompt: String) = watchNow()
+        override fun onConfirmRequired(label: String, executeConfirmed: () -> Unit) { confirmTv?.text = label; pendingConfirm = executeConfirmed; confirmRow?.visibility = View.VISIBLE }
+        override fun onWhatsAppDraftUpdate(replyId: String, message: String) {}
+        override fun onPreviewHtml(title: String, html: String) {}
+        override fun onDownloadAsset(kind: String) {}
     }
-
-    private fun startMic() = try {
-        sr?.destroy(); sr = SpeechRecognizer.createSpeechRecognizer(this).apply {
-            setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(p0: Bundle?) { replyTv?.text = "শুনছি..." }
-                override fun onResults(b: Bundle?) { b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { askOverlay(it, null) } }
-                override fun onError(e: Int) { replyTv?.text = "Mic error $e" }
-                override fun onBeginningOfSpeech() {} override fun onRmsChanged(v: Float) {} override fun onBufferReceived(p0: ByteArray?) {}
-                override fun onEndOfSpeech() {} override fun onPartialResults(p0: Bundle?) {} override fun onEvent(p0: Int, p1: Bundle?) {}
-            })
-            startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
-        }
-    } catch (e: Exception) { replyTv?.text = "Mic error: ${e.message}" }
-
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_REFRESH) { applyCfg(); startDrift() }
+        return START_STICKY
+    }
     override fun onDestroy() {
-        isRunning = false; scope.cancel(); sr?.destroy(); tts?.shutdown()
-        bubbleView?.let { wm.removeView(it) }; cardView?.let { wm.removeView(it) }; super.onDestroy()
+        isRunning = false; driftJob?.cancel(); scope.cancel(); sr?.destroy(); tts?.shutdown()
+        bubbleView?.let { runCatching { wm.removeView(it) } }; cardView?.let { runCatching { wm.removeView(it) } }; super.onDestroy()
     }
-    companion object { @Volatile var isRunning = false }
+    companion object { @Volatile var isRunning = false; const val ACTION_REFRESH = "com.humayra.goddess.OVERLAY_REFRESH" }
 }
