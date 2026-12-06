@@ -58,7 +58,6 @@ fun SettingsAvatarPage(ctx: Context, cfg: AppConfig, ctrl: FilamentAvatarControl
                 SBtn("Apply Pose: ${p.name}") { ctrl.applyCustomPose(p) }
             }
         }
-cat << 'HUMAYRA_END' >> app/src/main/java/com/humayra/goddess/ui/SettingsAvatarPage.kt
         SCard("WARDROBE & STYLE (HONEST ASSET STATUS)", "Outfit variants without separate rigged 3D mesh are marked Coming Later.") {
             SChips("Mood Expression", listOf("Calm", "Warm", "Focused", "Playful"), mood) { mood = it; cfg.avatarMood = it; onSaved() }
             SChips("Stage Palette", listOf("Eclipse Blue", "Midnight Violet", "Amber Gold"), pal) { pal = it; cfg.avatarPalette = it; onSaved() }
