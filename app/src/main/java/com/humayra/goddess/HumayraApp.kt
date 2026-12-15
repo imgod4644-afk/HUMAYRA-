@@ -16,7 +16,7 @@ class HumayraApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        instance = this
+        instance = this; com.humayra.goddess.storage.CrashGuard.install(this)
         val nm = getSystemService(NotificationManager::class.java)
         listOf(
             NotificationChannel(CH_CARE, "HUMAYRA 24/7 Service", NotificationManager.IMPORTANCE_LOW),

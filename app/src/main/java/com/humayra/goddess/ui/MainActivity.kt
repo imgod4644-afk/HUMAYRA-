@@ -39,7 +39,7 @@ class MainActivity : AppCompatActivity() {
     private val pickAvatar = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
         imp(u, "avatars") { p -> when (val c = GlbValidator.validate(File(p))) {
             is GlbCheckResult.Invalid -> { File(p).delete(); sess.ui = sess.ui.copy(status = "Invalid 3D", caption = c.reason) }
-            is GlbCheckResult.Valid -> { val f = File(p); cfg.addAvatar(AvatarProfile(f.nameWithoutExtension, "Custom", p)); cfg.activeAvatarPath = p; ctrl.loadFile(f, AvatarSourceKind.USER_IMPORTED) }
+            is GlbCheckResult.Valid -> { val f = File(p); if (ctrl.loadFile(f, AvatarSourceKind.USER_IMPORTED)) { cfg.addAvatar(AvatarProfile(f.nameWithoutExtension, "Custom", p)); cfg.activeAvatarPath = p } else { f.delete(); sess.ui = sess.ui.copy(status = "3D Load Failed", caption = ctrl.status.value.error ?: "Invalid 3D") } }
         } }
     }
     private val exportVault = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u ->
@@ -50,7 +50,7 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); cfg = AppConfig(this); mem = MemoryStore(this); ctrl = FilamentAvatarController(this)
-        sess = HumayraSession(this, cfg, mem, ctrl) { reqPerms() }; applyFlags(); sess.initTts(); sess.syncUi(); ensureCare(); handleIntent(intent); checkLock()
+        sess = HumayraSession(this, cfg, mem, ctrl) { reqPerms() }; applyFlags(); CrashGuard.readAndClearCrash(this)?.let { sess.ui = sess.ui.copy(status = "Recovered", caption = it.take(450)) }; sess.initTts(); sess.syncUi(); ensureCare(); handleIntent(intent); checkLock()
         setContent {
             if (!unlocked && cfg.appLockEnabled && cfg.realPinHash.isNotBlank()) VaultLockOverlay(cfg, lockFail, { handlePin(it) }, { checkLock() })
             else if (showSet) ComposeSettingsHost(this, cfg, ctrl, sess.tts, setCbs()) { showSet = false; sess.syncUi() }

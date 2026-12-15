@@ -54,7 +54,7 @@ object MainActivityTools {
         fun p(s: String) = act.runOnUiThread { onSt(s); tv.text = s }
         j = act.lifecycleScope.launch {
             val res = when (kind) {
-                "avatar" -> ModelDownloader.download(act, ModelDownloader.VRM_SAMPLE, "avatars", "Humayra_Sample.vrm", ::p).map { f -> cfg.addAvatar(AvatarProfile("Sample Rig", "Sample", f.absolutePath)); cfg.activeAvatarPath = f.absolutePath; onAv(f); "✅ Sample Loaded" }
+                "avatar" -> ModelDownloader.download(act, ModelDownloader.GLB_TEST_SAMPLE, "avatars", "RobotExpressive.glb", ::p).map { f -> cfg.addAvatar(AvatarProfile("Sample Rig", "Sample", f.absolutePath)); cfg.activeAvatarPath = f.absolutePath; onAv(f); "✅ Sample Loaded" }
                 "text_model" -> ModelDownloader.download(act, ModelDownloader.LLAMA_1B, "models", "Llama-3.2-1B-Q4.gguf", ::p).map { f -> cfg.localTextModelPath = f.absolutePath; "✅ Llama-1B Ready" }
                 else -> {
                     val r1 = ModelDownloader.download(act, ModelDownloader.SMOL_VLM, "models", "SmolVLM-500M-Q8.gguf", ::p)
