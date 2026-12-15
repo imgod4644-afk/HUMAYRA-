@@ -31,6 +31,7 @@ object DirectCommandRouter {
             low.contains("bt") || low.contains("bluetooth") || low.contains("ব্লুটুথ") -> return listOf(JSONObject().put("type", "bluetooth").put("state", st))
             low.contains("vpn") -> return listOf(JSONObject().put("type", "vpn_toggle").put("app", if (low.contains("proton")) "Proton VPN" else "").put("state", st))
         }
+        if (low.contains("screen on") || low.contains("স্ক্রিন অন")) return listOf(JSONObject().put("type", "keep_screen_on").put("on", !isOff))
         if (low.contains("torch") || low.contains("flashlight") || low.contains("টর্চ")) return listOf(JSONObject().put("type", "flashlight").put("state", if (isOff) "off" else if (isOn) "on" else "toggle"))
         Regex("^(?:vol|volume|ভলিউম)\\s+(\\d{1,3})%?$").find(low)?.let { return listOf(JSONObject().put("type", "volume").put("stream", "media").put("level_percent", it.groupValues[1].toInt())) }
         Regex("^(?:bri|brightness|ব্রাইটনেস)\\s+(\\d{1,3})%?$").find(low)?.let { return listOf(JSONObject().put("type", "brightness").put("level_percent", it.groupValues[1].toInt())) }

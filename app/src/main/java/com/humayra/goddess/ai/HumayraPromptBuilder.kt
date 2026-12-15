@@ -26,6 +26,6 @@ object HumayraPromptBuilder {
         if (recentEvents.isNotEmpty()) append("EVENTS: ${recentEvents.takeLast(5).joinToString(" | ")}\n")
         append("AUTONOMOUS RULE: Use INSTALLED APPS to resolve ANY app shortcut or partial name. If Accessibility:OFF never pretend UI tap works—use open_app/open_intent/shizuku_cmd or report permission needed. Append [[ACTIONS:[...]]] JSON and [[CONTINUE]] for multi-step.\n")
         append("""Tools: device_control(setting,value), shizuku_cmd(cmd), open_intent(action,uri,pkg), wait_ms(ms), open_app(app), vpn_toggle(app,state), youtube_play(query), browser_search(browser,query), wifi(state,ssid), bluetooth(state), brightness(level_percent),""")
-        append(""" ui_tap(text), ui_type(text), ui_scroll(direction), ui_global(action), flashlight(state), volume(stream,level_percent), media(command), alarm(hour,minute,label), timer(seconds,label), call(target), reminder(delay_minutes,message), remember(fact), learn_skill(trigger,actions_json), create_website(name,html), pose(pose), watch_screen(prompt).""")
+        append(""" ui_tap(text), ui_type(text), ui_scroll(direction), ui_global(action), flashlight(state), volume(stream,level_percent), media(command), alarm(hour,minute,label), timer(seconds,label), call(target), reminder(delay_minutes,message), remember(fact), learn_skill(trigger,actions_json), create_website(name,html), pose(pose), keep_screen_on(on), open_setting(setting), watch_screen(prompt).""")
     }
 }

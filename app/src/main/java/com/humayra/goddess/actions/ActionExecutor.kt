@@ -28,6 +28,7 @@ interface ActionCallbacks {
     fun onWhatsAppDraftUpdate(replyId: String, message: String)
     fun onPreviewHtml(title: String, html: String)
     fun onDownloadAsset(kind: String)
+    fun onKeepScreenOn(on: Boolean) {}
 }
 object ActionExecutor {
     private var torchOn = false
@@ -97,7 +98,7 @@ object ActionExecutor {
                 "✅ Brightness $pct%"
             } else { ctx.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); "⚠️ Modify Settings অনুমতি দিন।" }
         }
-        "shizuku_cmd" -> if (ShizukuBridge.hasPermission()) ShizukuBridge.runShell(ctx, a.optString("cmd")).map { it.ifBlank { "✅ Command Executed" } }.getOrElse { "❌ " + (it.message ?: "err") }.take(240) else "❌ Shizuku অফ।"
+        "shizuku_cmd" -> SafeActionGates.confirmShell(ctx, a.optString("cmd"), cb)
         "create_website" -> saveAndPreviewSite(ctx, a.optString("name", "site"), a.optString("html"), cb)
         "learn_skill" -> { MemoryStore(ctx).saveSkill(a.optString("trigger"), a.optString("actions_json", "[]")); "✅ Skill Learned: ${a.optString("trigger")}" }
         "auto_download" -> { cb.onDownloadAsset(a.optString("kind", "avatar")); "⏳ Download started" }
@@ -110,14 +111,15 @@ object ActionExecutor {
         "media" -> mediaKey(ctx, a.optString("command", "play_pause"))
         "alarm" -> { ctx.startActivity(Intent(AlarmClock.ACTION_SET_ALARM).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(AlarmClock.EXTRA_HOUR, a.optInt("hour", 7)).putExtra(AlarmClock.EXTRA_MINUTES, a.optInt("minute", 0)).putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label", "HUMAYRA")).putExtra(AlarmClock.EXTRA_SKIP_UI, true)); "✅ Alarm set" }
         "timer" -> { ctx.startActivity(Intent(AlarmClock.ACTION_SET_TIMER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(AlarmClock.EXTRA_LENGTH, a.optInt("seconds", 60)).putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label", "HUMAYRA")).putExtra(AlarmClock.EXTRA_SKIP_UI, true)); "✅ Timer set" }
-        "call" -> { val tg = a.optString("target"); val num = resolvePhone(ctx, tg); cb.onConfirmRequired("কল করবেন: $tg ($num)?") { val ok = ContextCompat.checkSelfPermission(ctx, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED; ctx.startActivity(Intent(if (ok) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:$num")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; "⏳ Confirm call" }
+        "call" -> { val tg = a.optString("target"); SafeActionGates.safeCall(ctx, tg, resolvePhone(ctx, tg), cb) }
         "reminder" -> { val m = a.optInt("delay_minutes", 15).coerceAtLeast(1); val msg = a.optString("message", "Reminder"); MemoryStore(ctx).addReminder(m, msg); WorkManager.getInstance(ctx).enqueue(OneTimeWorkRequestBuilder<ReminderWorker>().setInitialDelay(m.toLong(), TimeUnit.MINUTES).setInputData(Data.Builder().putString("msg", msg).build()).build()); "✅ Reminder in ${m}m" }
         "remember" -> { MemoryStore(ctx).addMemory(a.optString("fact")); "✅ Remembered" }
         "pose" -> { cb.onPose(a.optString("pose", "wave")); "✅ Pose updated" }
         "watch_screen" -> { cb.onWatchScreen(a.optString("prompt", "Analyze screen")); "✅ Watching screen" }
         "whatsapp_draft" -> { cb.onWhatsAppDraftUpdate(a.optString("reply_id"), a.optString("message")); "✅ Draft ready" }
-        "device_control" -> DeviceSettingsRedirect.control(ctx, a.optString("setting"), a.optString("value", "on"))
+        "device_control" -> { val stg = a.optString("setting"); val v = a.optString("value", "on"); when { stg.equals("force_stop", true) -> SafeActionGates.confirmForceStop(ctx, v, cb); stg.equals("keep_screen_on", true) -> { val on = !v.equals("off", true) && v != "0"; cb.onKeepScreenOn(on); "✅ Screen Awake ${if (on) "ON" else "OFF"}" }; else -> DeviceSettingsRedirect.control(ctx, stg, v) } }
         "open_setting" -> DeviceSettingsRedirect.openExactSetting(ctx, a.optString("setting"))
+        "keep_screen_on" -> { val on = a.optBoolean("on", true); cb.onKeepScreenOn(on); "✅ Screen Awake ${if (on) "ON" else "OFF"}" }
         "wait_ms" -> { delay(a.optLong("ms", 700L).coerceIn(100L, 5000L)); "✅ Waited" }
         "open_intent" -> runCatching {
             val act = a.optString("action").ifBlank { Intent.ACTION_VIEW }
@@ -132,7 +134,7 @@ object ActionExecutor {
         val safe = name.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "page" }
         val body = html.ifBlank { "<html><body style='background:#000;color:#fff'><h2>HUMAYRA Site</h2></body></html>" }
         val dir = try { File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "HUMAYRA-Projects").apply { mkdirs() } } catch (_: Exception) { File(ctx.filesDir, "projects").apply { mkdirs() } }
-        val f = File(dir, "$safe.html"); runCatching { f.writeText(body) }
+        val f = File(dir, "$safe.html"); runCatching { f.writeText(body) }.getOrElse { return "❌ Save failed: ${it.message}" }
         cb.onPreviewHtml("$safe.html", body); return "✅ Website saved: ${f.name}"
     }
     private fun toggleTorch(ctx: Context, st: String) = try {

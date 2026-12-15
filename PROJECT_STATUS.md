@@ -10,3 +10,4 @@
 ## Current Local Progress (Before New Chat)
 - Updated for M3: AppConfig.kt (voice/caption/consent/overlay/wardrobe/accOptIn), HybridBrain.kt, HumayraPromptBuilder.kt, VoiceHelper.kt, DirectCommandRouter.kt, ActionParser.kt.
 - Next in New Chat: Inspect modified files, finish Compose MainScreen + Multi-Page Settings + Overlay modes, test build via bash ~/dl_apk.sh.
+- M3 Implemented (pending CI compile & Redmi runtime test): Compose PortraitMainScreen, 7-page Settings, VaultLockOverlay, FloatingOverlayService modes, DeviceSettingsRedirect, SafeActionGates, PrivacyVoiceGuard, Compose MainActivity.
