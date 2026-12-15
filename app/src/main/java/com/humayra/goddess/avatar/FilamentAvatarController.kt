@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.opengl.Matrix
 import android.view.*
+import android.view.GestureDetector
 import com.google.android.filament.*
 import com.google.android.filament.gltfio.*
 import com.google.android.filament.utils.*
@@ -138,15 +139,6 @@ class FilamentAvatarController(private val ctx: Context) {
         viewer?.let { mv -> runCatching { mv.destroyModel() }; runCatching { if (keyLight != 0) mv.engine.destroyEntity(keyLight); if (rimLight != 0) mv.engine.destroyEntity(rimLight) } }
         keyLight = 0; rimLight = 0; viewer = null; sv = null; boneIds.clear(); baseMats.clear(); morphEntities.clear()
     }
-    private fun stepFrame(ns: Long) {
-        val mv = viewer ?: return; val asset = mv.asset ?: return
-        val t = (ns - startNs) / 1_000_000_000f; val mt = (ns - motionStartNs) / 1_000_000_000f
-        val anim = asset.getInstance()?.animator
-        if (anim != null && anim.animationCount > 0) {
-            val idx = pickClipIndex(anim, motion); val dur = anim.getAnimationDuration(idx).coerceAtLeast(0.1f)
-            anim.applyAnimation(idx, t % dur); anim.updateBoneMatrices()
-        }
-cat << 'HUMAYRA_END' >> app/src/main/java/com/humayra/goddess/avatar/FilamentAvatarController.kt
     private fun stepFrame(ns: Long) {
         val mv = viewer ?: return; val asset = mv.asset ?: return
         val t = (ns - startNs) / 1_000_000_000f; val mt = (ns - motionStartNs) / 1_000_000_000f
