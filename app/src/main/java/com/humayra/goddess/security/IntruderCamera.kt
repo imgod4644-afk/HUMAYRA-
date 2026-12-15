@@ -10,7 +10,6 @@ import android.media.ImageReader
 import android.os.*
 import androidx.core.content.ContextCompat
 import java.io.File
-
 object IntruderCamera {
     @SuppressLint("MissingPermission")
     fun captureSilent(ctx: Context) {
@@ -28,21 +27,23 @@ object IntruderCamera {
                 File(dir, "intruder_${System.currentTimeMillis()}.jpg").writeBytes(b)
                 dir.listFiles()?.sortedBy { it.lastModified() }?.dropLast(15)?.forEach { it.delete() }
             }; cleanup()
-        }, h) } catch (_: Throwable) { cleanup() }
-        try { cm.openCamera(camId, object : CameraDevice.StateCallback() {
-            override fun onOpened(d: CameraDevice) {
-                dev = d
-                @Suppress("DEPRECATION")
-                d.createCaptureSession(listOf(ir.surface), object : CameraCaptureSession.StateCallback() {
-                    override fun onConfigured(s: CameraCaptureSession) {
-                        val req = d.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply { addTarget(ir.surface) }
-                        s.capture(req.build(), null, h)
-                    }
-                    override fun onConfigureFailed(s: CameraCaptureSession) = cleanup()
-                }, h) } catch (_: Throwable) { cleanup() }
-            }
-            override fun onDisconnected(d: CameraDevice) = cleanup()
-            override fun onError(d: CameraDevice, err: Int) = cleanup()
-        }, h) } catch (_: Throwable) { cleanup() }
+        }, h)
+        try {
+            cm.openCamera(camId, object : CameraDevice.StateCallback() {
+                override fun onOpened(d: CameraDevice) {
+                    dev = d
+                    @Suppress("DEPRECATION")
+                    d.createCaptureSession(listOf(ir.surface), object : CameraCaptureSession.StateCallback() {
+                        override fun onConfigured(s: CameraCaptureSession) {
+                            val req = d.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply { addTarget(ir.surface) }
+                            s.capture(req.build(), null, h)
+                        }
+                        override fun onConfigureFailed(s: CameraCaptureSession) = cleanup()
+                    }, h)
+                }
+                override fun onDisconnected(d: CameraDevice) = cleanup()
+                override fun onError(d: CameraDevice, err: Int) = cleanup()
+            }, h)
+        } catch (_: Throwable) { cleanup() }
     }
 }
