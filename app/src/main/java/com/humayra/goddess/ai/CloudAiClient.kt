@@ -127,7 +127,7 @@ object CloudAiClient {
             .firstNotNullOfOrNull { r -> http.newCall(r).execute().use { res -> val b = res.body?.string().orEmpty(); if (res.isSuccessful) b else null } } ?: error("Gemini 404/Err")
         val parts = JSONObject(resPair).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
             val txt = (0 until (parts?.length() ?: 0)).mapNotNull { i -> val p = parts?.optJSONObject(i); if (p != null && !p.isNull("text")) p.optString("text", "") else null }.joinToString("").trim()
-            if (txt.isEmpty()) error("Gemini empty") else { onDelta(txt.replace(Regex("\\[\\[ACTIONS:[\\s\\S]*?]]"), "")); return txt }
+            if (txt.isEmpty()) error("Gemini empty") else { onDelta(com.humayra.goddess.actions.ActionParser.parse(txt).spokenText); return txt }
     }
     suspend fun hearAudio(cfg: AppConfig, audio: ByteArray, mime: String): String? = withContext(Dispatchers.IO) {
         val list = availableTargets(cfg).filter { it.prov == "GROQ" || it.prov == "GEMINI" }.distinctBy { it.prov }

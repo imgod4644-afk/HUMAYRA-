@@ -35,7 +35,7 @@ object SelfGuardian {
 
     fun learnFromUser(ctx: Context, msg: String) {
         val m = msg.trim(); val mem = MemoryStore(ctx)
-        val cues = listOf("my name is ", "call me ", "আমার নাম ", "আমাকে ", "i live in ", "আমি থাকি ", "i like ", "আমার পছন্দ ", "my wifi ")
+        val cues = listOf("my name is ", "call me ", "আমার নাম ", "আমাকে ", "i live in ", "আমি থাকি ", "i like ", "আমার পছন্দ ")
         val low = m.lowercase()
         if (cues.any { low.contains(it) } && m.length in 6..140) mem.addMemory(m)
     }

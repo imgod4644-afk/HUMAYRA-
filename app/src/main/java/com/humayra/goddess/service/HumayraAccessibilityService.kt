@@ -24,7 +24,7 @@ class HumayraAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) { runCatching { handleAccEvent(event) } }
     private fun handleAccEvent(event: AccessibilityEvent?) {
-        val cfg = AppConfig(this); if (!cfg.masterEnabled) return
+        val cfg = AppConfig(this); if (!cfg.masterEnabled || !cfg.accessibilityOptIn) { activePackage = ""; activeScreenText = ""; return }
         val pkg = event?.packageName?.toString() ?: return
         val pre = getCachedPreset(this, pkg)
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !shouldIgnore(pkg) && pkg != lastFgPkg) {

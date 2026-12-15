@@ -42,8 +42,8 @@ object ShizukuBridge {
     }
     suspend fun setWifi(ctx: Context, on: Boolean) = runShell(ctx, "svc wifi ${if (on) "enable" else "disable"}")
     suspend fun connectSavedWifi(ctx: Context, ssid: String, pass: String = ""): Result<String> {
-        val s = ssid.replace("\"", "\\\"")
-        val c = if (pass.isBlank()) "svc wifi enable && cmd wifi connect-network \"$s\" open" else "svc wifi enable && cmd wifi connect-network \"$s\" wpa2 \"${pass.replace("\"", "\\\"")}\""
+        val s = ssid.filter { it.isLetterOrDigit() || it in " _.-+@" }
+        val c = if (pass.isBlank()) "svc wifi enable && cmd wifi connect-network \"$s\" open" else "svc wifi enable && cmd wifi connect-network \"$s\" wpa2 \"${pass.filter { it.isLetterOrDigit() || it in "!@#%^*_.-+?" }}\""
         return runShell(ctx, c)
     }
     suspend fun rotateWifiMac(ctx: Context, ssid: String = "", pass: String = ""): Result<String> {

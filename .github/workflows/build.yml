@@ -1,7 +1,7 @@
 name: Build HUMAYRA APK
 on:
   push:
-    branches: [ main ]
+    branches: [ main, m3-wip ]
   workflow_dispatch:
 jobs:
   build:

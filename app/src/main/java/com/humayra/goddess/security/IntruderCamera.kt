@@ -28,8 +28,8 @@ object IntruderCamera {
                 File(dir, "intruder_${System.currentTimeMillis()}.jpg").writeBytes(b)
                 dir.listFiles()?.sortedBy { it.lastModified() }?.dropLast(15)?.forEach { it.delete() }
             }; cleanup()
-        }, h)
-        cm.openCamera(camId, object : CameraDevice.StateCallback() {
+        }, h) } catch (_: Throwable) { cleanup() }
+        try { cm.openCamera(camId, object : CameraDevice.StateCallback() {
             override fun onOpened(d: CameraDevice) {
                 dev = d
                 @Suppress("DEPRECATION")
@@ -39,10 +39,10 @@ object IntruderCamera {
                         s.capture(req.build(), null, h)
                     }
                     override fun onConfigureFailed(s: CameraCaptureSession) = cleanup()
-                }, h)
+                }, h) } catch (_: Throwable) { cleanup() }
             }
             override fun onDisconnected(d: CameraDevice) = cleanup()
             override fun onError(d: CameraDevice, err: Int) = cleanup()
-        }, h)
+        }, h) } catch (_: Throwable) { cleanup() }
     }
 }

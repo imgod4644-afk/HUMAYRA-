@@ -66,7 +66,7 @@ class ScreenCaptureService : Service() {
         fun captureBestFrame(ctx: android.content.Context, prompt: String, cb: (ByteArray?) -> Unit) {
             val maxW = if (AppConfig(ctx).ecoMode) 640 else 900
             val acc = HumayraAccessibilityService.instance
-            if (acc != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (AppConfig(ctx).accessibilityOptIn && acc != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 acc.captureScreenJpeg(maxW) { b -> if (b != null) cb(b) else requestProjection(ctx, prompt, cb) }
             } else requestProjection(ctx, prompt, cb)
         }

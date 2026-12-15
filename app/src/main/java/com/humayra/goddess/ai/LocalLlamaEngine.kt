@@ -56,7 +56,7 @@ object LocalLlamaEngine {
                 })
             } catch (t: Throwable) { done.complete("Vision Error: ${t.message}") }
         }
-        return done.await()
+        return withTimeoutOrNull(65_000L) { done.await() } ?: run { cancel(); sb.toString().ifBlank { "Offline Vision টাইমআউট।" } }
     }
     fun cancel() { try { LlamaBridge.nativeCancelGenerate() } catch (_: Throwable) {}; try { MultimodalBridge.cancelAnalysis() } catch (_: Throwable) {} }
     fun releaseAll() = exec.execute { try { LlamaBridge.shutdown(); loadedTextPath = "" } catch (_: Throwable) {}; try { MultimodalBridge.release(); loadedVisionPair = "" } catch (_: Throwable) {} }

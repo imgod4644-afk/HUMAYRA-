@@ -10,7 +10,7 @@ object CyberShield {
         "bkash", "nagad", "rocket", "upay", "cellfin", "nexuspay", "citytouch", "brac", "ebl", "ibbl", "dutchbangla",
         "keepass", "bitwarden", "1password", "authy", "authenticator", "permissioncontroller", "packageinstaller", "binance", "trust"
     )
-    private val screenCues = listOf("incognito", "private browsing", "secret mode", "enter pin", "enter password", "cvv", "one-time password")
+    private val screenCues = listOf("incognito", "private browsing", "secret mode", "enter pin", "enter password", "cvv", "one-time password", "otp", "verification code", "passcode", "security code", "ওটিপি")
 
     fun isSensitiveScreen(pkg: String, screenText: String, customBlacklist: Set<String>): Boolean {
         val p = pkg.lowercase(); val s = screenText.lowercase()
