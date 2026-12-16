@@ -42,7 +42,7 @@ class FilamentAvatarController(private val ctx: Context) {
             }
         }
     }
-    fun setVisible(v: Boolean) { sv?.post { sv?.visibility = if (v) View.VISIBLE else View.GONE } }
+    fun setVisible(v: Boolean) { sv?.post { sv?.visibility = if (v) android.view.View.VISIBLE else android.view.View.GONE } }
     fun attach(surface: SurfaceView, onTap: () -> Unit = {}, onHold: () -> Unit = {}) {
         if (sv === surface && viewer != null) return
         detach(); ensureInit(); sv = surface
