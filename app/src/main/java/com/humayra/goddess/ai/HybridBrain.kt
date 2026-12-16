@@ -19,7 +19,7 @@ object HybridBrain {
         SelfGuardian.autoHeal(ctx); SelfGuardian.learnFromUser(ctx, userMessage)
         val mem = MemoryStore(ctx); val tele = PhoneDoctorTelemetry.collect(ctx, false).toPromptSummary(); val diag = SelfGuardian.briefStatus(ctx)
         val rawScr = if (cfg.accessibilityOptIn) HumayraAccessibilityService.getActiveScreenSummary() else "Accessibility OFF"
-        val hist = mem.getHistory(); val apps = FuzzyMatch.installedSummary(ctx)
+        val hist = mem.getHistory(); val apps = FuzzyMatch.installedSummary(ctx, 18)
         val wantCloud = cfg.brainMode == "ONLINE" || (cfg.brainMode == "HYBRID" && isOnline(ctx) && CloudAiClient.availableTargets(cfg).isNotEmpty())
         if (wantCloud && !cfg.cloudConsentGranted && cfg.brainMode == "ONLINE") {
             return "🔒 Online Cloud ব্যবহারের আগে Settings > AI Brain থেকে Cloud Privacy Consent দিন।" to "Consent Needed"

@@ -48,7 +48,7 @@ fun PortraitMainScreen(
             FilamentAvatarBox(ctrl, Modifier.fillMaxSize())
             if (!st.loaded) {
                 Column(
-                    Modifier.align(Alignment.Center).padding(24.dp).background(Color(0xD9101726), RoundedCornerShape(18.dp))
+                    Modifier.align(Alignment.TopCenter).padding(top = 74.dp, start = 20.dp, end = 20.dp).background(Color(0xD9101726), RoundedCornerShape(18.dp))
                         .border(1.dp, STheme.Border, RoundedCornerShape(18.dp)).padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {

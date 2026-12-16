@@ -19,7 +19,7 @@ object CloudAiClient {
     private fun cleanKey(k: String) = k.trim().removePrefix("Bearer").replace(Regex("\\s+"), "")
     private fun fastOpenRouterFallbacks(): List<String> {
         val now = System.currentTimeMillis()
-        if (freeCache.isEmpty() || now - freeCacheMs > 1_800_000L) {
+        if (false) {
             runCatching {
                 val req = Request.Builder().url("https://openrouter.ai/api/v1/models").build()
                 http.newCall(req).execute().use { res ->
@@ -34,7 +34,7 @@ object CloudAiClient {
                 }
             }
         }
-        return (listOf("openrouter/free", "nvidia/nemotron-3.5-lightning:free", "google/gemma-4-26b-a4b-it:free", "liquid/lfm-2.5-2.6b:free") + freeCache).distinct()
+        return listOf("google/gemma-3-27b-it:free", "meta-llama/llama-3.3-70b-instruct:free", "mistralai/mistral-small-3.1-24b-instruct:free", "openrouter/free")
     }
     fun availableTargets(cfg: AppConfig): List<ApiTarget> {
         val raw = listOf(
@@ -123,8 +123,8 @@ object CloudAiClient {
             root.put("safetySettings", s)
         }
         val req = Request.Builder().url(url).header("x-goog-api-key", t.key).post(root.toString().toRequestBody("application/json".toMediaType())).build()
-        val resPair = listOf(req, Request.Builder().url("https://aiplatform.googleapis.com/v1/publishers/google/models/$model:generateContent?key=${t.key}").post(root.toString().toRequestBody("application/json".toMediaType())).build())
-            .firstNotNullOfOrNull { r -> http.newCall(r).execute().use { res -> val b = res.body?.string().orEmpty(); if (res.isSuccessful) b else null } } ?: error("Gemini 404/Err")
+        var gErr = "Gemini Err"; val targets = if (t.key.startsWith("AQ.")) listOf(Request.Builder().url("https://aiplatform.googleapis.com/v1/publishers/google/models/$model:generateContent?key=${t.key}").post(root.toString().toRequestBody("application/json".toMediaType())).build()) else listOf(req); val resPair = targets
+            .firstNotNullOfOrNull { r -> http.newCall(r).execute().use { res -> val b = res.body?.string().orEmpty(); if (res.isSuccessful) b else { gErr = "Gemini ${res.code}: ${b.take(120)}"; null } } } ?: error(gErr)
         val parts = JSONObject(resPair).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
             val txt = (0 until (parts?.length() ?: 0)).mapNotNull { i -> val p = parts?.optJSONObject(i); if (p != null && !p.isNull("text")) p.optString("text", "") else null }.joinToString("").trim()
             if (txt.isEmpty()) error("Gemini empty") else { onDelta(com.humayra.goddess.actions.ActionParser.parse(txt).spokenText); return txt }

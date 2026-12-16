@@ -120,6 +120,9 @@ object ActionExecutor {
         "device_control" -> { val stg = a.optString("setting"); val v = a.optString("value", "on"); when { stg.equals("force_stop", true) -> SafeActionGates.confirmForceStop(ctx, v, cb); stg.equals("keep_screen_on", true) -> { val on = !v.equals("off", true) && v != "0"; cb.onKeepScreenOn(on); "✅ Screen Awake ${if (on) "ON" else "OFF"}" }; else -> DeviceSettingsRedirect.control(ctx, stg, v) } }
         "open_setting" -> DeviceSettingsRedirect.openExactSetting(ctx, a.optString("setting"))
         "keep_screen_on" -> { val on = a.optBoolean("on", true); cb.onKeepScreenOn(on); "✅ Screen Awake ${if (on) "ON" else "OFF"}" }
+        "send_email" -> WebResearchAndComms.sendEmail(ctx, a.optString("to"), a.optString("subject"), a.optString("body"))
+        "send_sms" -> WebResearchAndComms.sendSms(ctx, a.optString("to"), a.optString("body"))
+        "web_research" -> WebResearchAndComms.researchOnline(a.optString("query"))
         "wait_ms" -> { delay(a.optLong("ms", 700L).coerceIn(100L, 5000L)); "✅ Waited" }
         "open_intent" -> runCatching {
             val act = a.optString("action").ifBlank { Intent.ACTION_VIEW }
