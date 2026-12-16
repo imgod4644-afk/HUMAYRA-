@@ -42,6 +42,7 @@ class FilamentAvatarController(private val ctx: Context) {
             }
         }
     }
+    fun setVisible(v: Boolean) { sv?.post { sv?.visibility = if (v) View.VISIBLE else View.GONE } }
     fun attach(surface: SurfaceView, onTap: () -> Unit = {}, onHold: () -> Unit = {}) {
         if (sv === surface && viewer != null) return
         detach(); ensureInit(); sv = surface
@@ -85,6 +86,7 @@ class FilamentAvatarController(private val ctx: Context) {
         val mi = ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }
         if (mi.availMem < 350L * 1024 * 1024) { _status.value = AvatarRenderStatus(false, error = "Low free RAM (<350MB) for 3D load"); return false }
         return try {
+            if (len > 5L * 1024 * 1024) { com.humayra.goddess.ai.LocalLlamaEngine.releaseAll(); System.gc() }
             val buf = FileInputStream(file).channel.use { ch ->
                 val b = ByteBuffer.allocateDirect(len.toInt()); while (b.hasRemaining()) if (ch.read(b) < 0) break; b.flip(); b
             }
@@ -136,7 +138,6 @@ class FilamentAvatarController(private val ctx: Context) {
     fun pause() { running = false; Choreographer.getInstance().removeFrameCallback(frameCb) }
     fun detach() {
         pause()
-        viewer?.let { mv -> runCatching { mv.destroyModel() }; runCatching { if (keyLight != 0) mv.engine.destroyEntity(keyLight); if (rimLight != 0) mv.engine.destroyEntity(rimLight) } }
         keyLight = 0; rimLight = 0; viewer = null; sv = null; boneIds.clear(); baseMats.clear(); morphEntities.clear()
     }
     private fun stepFrame(ns: Long) {

@@ -12,7 +12,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.*
 import androidx.biometric.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.work.*
@@ -39,7 +41,7 @@ class MainActivity : AppCompatActivity() {
     private val pickAvatar = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
         imp(u, "avatars") { p -> when (val c = GlbValidator.validate(File(p))) {
             is GlbCheckResult.Invalid -> { File(p).delete(); sess.ui = sess.ui.copy(status = "Invalid 3D", caption = c.reason) }
-            is GlbCheckResult.Valid -> { val f = File(p); if (ctrl.loadFile(f, AvatarSourceKind.USER_IMPORTED)) { cfg.addAvatar(AvatarProfile(f.nameWithoutExtension, "Custom", p)); cfg.activeAvatarPath = p } else { f.delete(); sess.ui = sess.ui.copy(status = "3D Load Failed", caption = ctrl.status.value.error ?: "Invalid 3D") } }
+            is GlbCheckResult.Valid -> android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ val f = File(p); if (ctrl.loadFile(f, AvatarSourceKind.USER_IMPORTED)) { cfg.addAvatar(AvatarProfile(f.nameWithoutExtension, "Custom", p)); cfg.activeAvatarPath = p } else { f.delete(); sess.ui = sess.ui.copy(status = "3D Load Failed", caption = ctrl.status.value.error ?: "Invalid 3D") } }, 280L)
         } }
     }
     private val exportVault = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u ->
@@ -50,18 +52,20 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); cfg = AppConfig(this); mem = MemoryStore(this); ctrl = FilamentAvatarController(this)
-        sess = HumayraSession(this, cfg, mem, ctrl) { reqPerms() }; applyFlags(); CrashGuard.readAndClearCrash(this)?.let { sess.ui = sess.ui.copy(status = "Recovered", caption = it.take(450)) }; sess.initTts(); sess.syncUi(); ensureCare(); handleIntent(intent); checkLock()
+        sess = HumayraSession(this, cfg, mem, ctrl) { reqPerms() }; applyFlags(); CrashGuard.readAndClearCrash(this)?.let { AlertDialog.Builder(this).setTitle("⚠️ Crash Recovered").setMessage(it.take(900)).setPositiveButton("OK", null).show() }; sess.initTts(); sess.syncUi(); ensureCare(); handleIntent(intent); checkLock()
         setContent {
             if (!unlocked && cfg.appLockEnabled && cfg.realPinHash.isNotBlank()) VaultLockOverlay(cfg, lockFail, { handlePin(it) }, { checkLock() })
-            else if (showSet) ComposeSettingsHost(this, cfg, ctrl, sess.tts, setCbs()) { showSet = false; sess.syncUi() }
-            else PortraitMainScreen(
-                this, sess.ui, ctrl, { toggleMaster() },
+            else Box(Modifier.fillMaxSize()) {
+            PortraitMainScreen(
+                this@MainActivity, sess.ui, ctrl, { toggleMaster() },
                 { sess.ui = sess.ui.copy(muted = !sess.ui.muted); if (sess.ui.muted) sess.tts?.stop() },
-                { unlocked = false; checkLock() }, { openDoc() }, { showSet = true }, { pickAvatar.launch(arrayOf("*/*")) },
-                { MainActivityTools.download(this, cfg, "avatar", { sess.ui = sess.ui.copy(status = it) }) { f -> ctrl.loadFile(f, AvatarSourceKind.TECHNICAL_SAMPLE) } },
+                { unlocked = false; checkLock() }, { openDoc() }, { ctrl.pause(); ctrl.setVisible(false); showSet = true }, { pickAvatar.launch(arrayOf("*/*")) },
+                { MainActivityTools.download(this@MainActivity, cfg, "avatar", { sess.ui = sess.ui.copy(status = it) }) { f -> ctrl.loadFile(f, AvatarSourceKind.TECHNICAL_SAMPLE) } },
                 { showTools() }, { sess.startMic(false) }, { sess.openOrb() }, { sess.closeOrb() }, { sess.sendMsg(it) },
                 { sess.confirmOk() }, { sess.confirmNo() }, { sess.ui = sess.ui.copy(caption = "", logs = "") }
             )
+            if (showSet) ComposeSettingsHost(this@MainActivity, cfg, ctrl, sess.tts, setCbs()) { showSet = false; ctrl.setVisible(true); ctrl.resume(); sess.syncUi() }
+        }
         }
     }
     override fun onStart() { super.onStart(); if (wasBg && cfg.appLockEnabled && cfg.autoLockOnLeave) { wasBg = false; unlocked = false; checkLock() } }
@@ -103,7 +107,7 @@ class MainActivity : AppCompatActivity() {
     private fun setCbs() = SettingsCallbacks(
         { pickTextGguf.launch(arrayOf("*/*")) }, { pickVisionGguf.launch(arrayOf("*/*")) }, { pickMmproj.launch(arrayOf("*/*")) },
         { pickAvatar.launch(arrayOf("*/*")) }, { pickWall.launch(arrayOf("image/*")) },
-        { MainActivityTools.download(this, cfg, it, { s -> sess.ui = sess.ui.copy(status = s) }) { f -> ctrl.loadFile(f, AvatarSourceKind.TECHNICAL_SAMPLE) } },
+        { MainActivityTools.download(this@MainActivity, cfg, it, { s -> sess.ui = sess.ui.copy(status = s) }) { f -> ctrl.loadFile(f, AvatarSourceKind.TECHNICAL_SAMPLE) } },
         { sess.syncUi() }, { reqPerms() }, { MainActivityTools.checkUpdate(this) }, { GuideTutorialSheet.show(this) }, { applyFlags() }, { openShield() }, { openDoc() }
     )
     private fun imp(uri: Uri?, dir: String, ok: (String) -> Unit) {

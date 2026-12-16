@@ -20,7 +20,8 @@ fun SettingsVoicePage(ctx: Context, cfg: AppConfig, tts: TextToSpeech?, onSaved:
     var speed by remember { mutableFloatStateOf(cfg.ttsSpeed) }
     var readAloud by remember { mutableStateOf(cfg.readAloud) }
     var handsFree by remember { mutableStateOf(cfg.handsFreeLoop) }
-    val voices = remember(tts) { VoiceHelper.getVoicesForPicker(tts) }
+    var voices by remember { mutableStateOf(VoiceHelper.getVoicesForPicker(tts)) }
+    LaunchedEffect(tts, vLang) { voices = VoiceHelper.getVoicesForPicker(tts); kotlinx.coroutines.delay(700); if (voices.isEmpty()) voices = VoiceHelper.getVoicesForPicker(tts) }
     val audit = remember(tts, vLang, prefV) { cfg.voiceLang = vLang; cfg.preferredVoiceName = prefV; PrivacyVoiceGuard.auditVoice(tts, cfg) }
     val ac = when (audit.state) {
         VoiceAuditState.VERIFIED_FEMALE -> STheme.Good; VoiceAuditState.UNVERIFIED_ONLY -> STheme.Warn; else -> STheme.Danger

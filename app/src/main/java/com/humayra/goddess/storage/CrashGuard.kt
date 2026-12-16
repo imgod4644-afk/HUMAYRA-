@@ -25,6 +25,8 @@ object CrashGuard {
     fun clearAvatar(ctx: Context) {
         ctx.getSharedPreferences(PREF, 0).edit().putString(KEY_AVATAR, "").putBoolean(KEY_CANARY, false).commit()
     }
+    fun setStep(ctx: Context, st: String) { ctx.getSharedPreferences(PREF, 0).edit().putString("avatar_step", st).commit() }
+    fun getStep(ctx: Context) = ctx.getSharedPreferences(PREF, 0).getString("avatar_step", "").orEmpty()
     fun readAndClearCrash(ctx: Context): String? {
         val f = File(ctx.filesDir, "last_crash.txt")
         if (!f.exists()) return null

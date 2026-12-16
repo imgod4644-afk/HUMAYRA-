@@ -66,7 +66,7 @@ fun PortraitMainScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("${ui.name} • ${ui.health}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onDoctor))
-                        Text("${ui.status} • ${ui.langBadge}", color = STheme.Accent, fontSize = 11.sp)
+                        Text("${ui.status} • ${ui.langBadge}", color = STheme.Accent, fontSize = 11.sp, maxLines = 1)
                     }
                     TextButton(onClick = onMaster) { Text(if (ui.masterOn) "ON" else "OFF", color = if (ui.masterOn) STheme.Good else STheme.Danger, fontWeight = FontWeight.Bold) }
                     TextButton(onClick = onMute) { Text(if (ui.muted) "🔇" else "🔊", fontSize = 15.sp) }
@@ -133,11 +133,11 @@ fun PortraitMainScreen(
                         .border(1.dp, STheme.Border, RoundedCornerShape(16.dp)).padding(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = { showRig = !showRig }) { Text("🕹️", fontSize = 16.sp) }
-                    TextButton(onClick = onTools) { Text("⚡", fontSize = 16.sp) }
+                    IconButton(modifier = Modifier.size(36.dp), onClick = { showRig = !showRig }) { Text("🕹️", fontSize = 16.sp) }
+                    IconButton(modifier = Modifier.size(36.dp), onClick = onTools) { Text("⚡", fontSize = 16.sp) }
                     OutlinedTextField(input, { input = it }, placeholder = { Text("Ask anything or command...", fontSize = 12.sp) }, singleLine = true, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onMic) { Text("🎤", fontSize = 16.sp) }
-                    TextButton(onClick = { val t = input.trim(); if (t.isNotEmpty()) { input = ""; onSend(t) } else onOrb() }) {
+                    IconButton(modifier = Modifier.size(36.dp), onClick = onMic) { Text("🎤", fontSize = 16.sp) }
+                    IconButton(modifier = Modifier.size(36.dp), onClick = { val t = input.trim(); if (t.isNotEmpty()) { input = ""; onSend(t) } else onOrb() }) {
                         Text(if (input.isBlank()) "✦" else "➤", color = STheme.Accent, fontSize = 18.sp)
                     }
                 }
