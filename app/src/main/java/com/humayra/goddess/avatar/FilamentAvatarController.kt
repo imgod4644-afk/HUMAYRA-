@@ -174,14 +174,6 @@ class FilamentAvatarController(private val ctx: Context) {
             Matrix.multiplyMM(o, 0, bm, 0, r, 0); tm.setTransform(ti, o)
         } }
     }
-    private fun rotBone(tm: TransformManager, key: String, ax: Float, ay: Float, az: Float) {
-        boneIds[key]?.let { e -> baseMats[e]?.let { bm ->
-            val ti = tm.getInstance(e); if (ti == 0) return@let
-            val r = FloatArray(16); val o = FloatArray(16); Matrix.setIdentityM(r, 0)
-            if (ax != 0f) Matrix.rotateM(r, 0, ax, 1f, 0f, 0f); if (ay != 0f) Matrix.rotateM(r, 0, ay, 0f, 1f, 0f); if (az != 0f) Matrix.rotateM(r, 0, az, 0f, 0f, 1f)
-            Matrix.multiplyMM(o, 0, bm, 0, r, 0); tm.setTransform(ti, o)
-        } }
-    }
     private fun applyProceduralRig(mv: ModelViewer, asset: FilamentAsset, t: Float, mt: Float) {
         val tm = mv.engine.transformManager; val ri = tm.getInstance(asset.root)
         val sitY = if (motion == AvatarMotion.SIT) -0.22f else if (motion == AvatarMotion.CUSTOM) activeHipY else 0f

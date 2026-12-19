@@ -88,10 +88,3 @@ fun CyberVoiceOrb(state: String, reply: String, onTapOrb: () -> Unit, onClose: (
         }
     }
 }
-            if (reply.isNotBlank()) CyberPanel(Modifier.fillMaxWidth()) { Text(reply, color = Color.White, fontSize = 13.sp) }
-            CyberPanel(Modifier.fillMaxWidth().clickable(onClick = onClose), glow = listOf(Cyber.Danger, Cyber.Pink)) {
-                Text("End Voice Session", color = Cyber.Danger, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
-            }
-        }
-    }
-}

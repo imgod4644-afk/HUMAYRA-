@@ -58,9 +58,9 @@ fun PortraitMainScreen(
                                 Text("${ui.status} • ${ui.langBadge}", color = Cyber.Cyan, fontSize = 11.sp, maxLines = 1)
                             }
                             TextButton(onClick = onMaster) { Text(if (ui.masterOn) "ON" else "OFF", color = if (ui.masterOn) Cyber.Good else Cyber.Danger, fontWeight = FontWeight.Bold) }
-                            IconButton(Modifier.size(34.dp), onClick = onMute) { Text(if (ui.muted) "🔇" else "🔊", fontSize = 15.sp) }
-                            if (ui.appLockOn) IconButton(Modifier.size(34.dp), onClick = onLock) { Text("🔒", fontSize = 14.sp) }
-                            IconButton(Modifier.size(34.dp), onClick = onSettings) { Text("⚙️", fontSize = 16.sp) }
+                            IconButton(modifier = Modifier.size(34.dp), onClick = onMute) { Text(if (ui.muted) "🔇" else "🔊", fontSize = 15.sp) }
+                            if (ui.appLockOn) IconButton(modifier = Modifier.size(34.dp), onClick = onLock) { Text("🔒", fontSize = 14.sp) }
+                            IconButton(modifier = Modifier.size(34.dp), onClick = onSettings) { Text("⚙️", fontSize = 16.sp) }
                         }
                     }
                     if (st.sourceKind == AvatarSourceKind.TECHNICAL_SAMPLE) Text("Temporary Sample — NOT final 21+ HUMAYRA", color = Cyber.Warn, fontSize = 11.sp)
@@ -133,7 +133,7 @@ fun PortraitMainScreen(
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text("HUMAYRA", color = Cyber.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                     if (ui.history.isNotEmpty()) TextButton(onClick = { showHist = !showHist }) { Text(if (showHist) "Hide Q&A" else "Q&A (${ui.history.size})", color = Cyber.Violet, fontSize = 11.sp) }
-                                    IconButton(Modifier.size(28.dp), onClick = onDismissCap) { Text("✕", color = Cyber.Sub, fontSize = 12.sp) }
+                                    IconButton(modifier = Modifier.size(28.dp), onClick = onDismissCap) { Text("✕", color = Cyber.Sub, fontSize = 12.sp) }
                                 }
                                 if (ui.caption.isNotBlank()) Text(ui.caption, color = Color.White, fontSize = 13.sp, modifier = Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState()))
                                 if (ui.logs.isNotBlank()) Text(ui.logs, color = Cyber.Good, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
@@ -142,11 +142,11 @@ fun PortraitMainScreen(
                     }
                     CyberPanel(Modifier.fillMaxWidth(), cut = 12.dp, glow = listOf(Cyber.Violet, Cyber.Cyan)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(Modifier.size(36.dp), onClick = { showRig = !showRig }) { Text("🕹️", fontSize = 16.sp) }
-                            IconButton(Modifier.size(36.dp), onClick = onTools) { Text("⚡", fontSize = 16.sp) }
+                            IconButton(modifier = Modifier.size(36.dp), onClick = { showRig = !showRig }) { Text("🕹️", fontSize = 16.sp) }
+                            IconButton(modifier = Modifier.size(36.dp), onClick = onTools) { Text("⚡", fontSize = 16.sp) }
                             OutlinedTextField(input, { input = it }, placeholder = { Text("Ask anything or command...", fontSize = 12.sp) }, singleLine = true, modifier = Modifier.weight(1f))
-                            IconButton(Modifier.size(36.dp), onClick = onMic) { Text("🎤", fontSize = 16.sp) }
-                            IconButton(Modifier.size(36.dp), onClick = { val t = input.trim(); if (t.isNotEmpty()) { input = ""; onSend(t) } else onOrb() }) {
+                            IconButton(modifier = Modifier.size(36.dp), onClick = onMic) { Text("🎤", fontSize = 16.sp) }
+                            IconButton(modifier = Modifier.size(36.dp), onClick = { val t = input.trim(); if (t.isNotEmpty()) { input = ""; onSend(t) } else onOrb() }) {
                                 Text(if (input.isBlank()) "✦" else "➤", color = Cyber.Cyan, fontSize = 18.sp)
                             }
                         }
