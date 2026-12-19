@@ -8,6 +8,7 @@ import android.view.GestureDetector
 import com.google.android.filament.*
 import com.google.android.filament.gltfio.*
 import com.google.android.filament.utils.*
+import com.humayra.goddess.ai.LocalLlamaEngine
 import com.humayra.goddess.storage.CrashGuard
 import kotlinx.coroutines.flow.*
 import java.io.*
@@ -35,7 +36,7 @@ class FilamentAvatarController(private val ctx: Context) {
             Choreographer.getInstance().postFrameCallback(this)
             try {
                 stepFrame(ns); viewer?.render(ns)
-                if (okFrames < 3 && viewer?.asset != null) { okFrames++; if (okFrames >= 3) CrashGuard.setCanary(ctx, false) }
+                if (okFrames < 3 && viewer?.asset != null) { okFrames++; if (okFrames >= 3) { CrashGuard.setCanary(ctx, false); CrashGuard.setStep(ctx, "OK") } }
             } catch (t: Throwable) {
                 pause(); CrashGuard.clearAvatar(ctx)
                 _status.value = AvatarRenderStatus(false, error = "3D Render Error: ${t.message}")
@@ -46,9 +47,10 @@ class FilamentAvatarController(private val ctx: Context) {
     fun attach(surface: SurfaceView, onTap: () -> Unit = {}, onHold: () -> Unit = {}) {
         if (sv === surface && viewer != null) return
         detach(); ensureInit(); sv = surface
+        surface.visibility = android.view.View.GONE
         val mv = ModelViewer(surface)
         mv.view.blendMode = com.google.android.filament.View.BlendMode.OPAQUE
-        mv.renderer.clearOptions = mv.renderer.clearOptions.apply { clear = true; clearColor = floatArrayOf(0f, 0f, 0f, 1f) }
+        mv.renderer.clearOptions = mv.renderer.clearOptions.apply { clear = true; clearColor = floatArrayOf(0.024f, 0.031f, 0.09f, 1f) }
         setupLights(mv); viewer = mv
         val gd = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean { setMotion(AvatarMotion.WAVE); onTap(); return true }
@@ -56,8 +58,8 @@ class FilamentAvatarController(private val ctx: Context) {
         })
         surface.setOnTouchListener { _, ev -> gd.onTouchEvent(ev); mv.onTouchEvent(ev); true }
         if (CrashGuard.isCanarySet(ctx)) {
-            CrashGuard.clearAvatar(ctx)
-            _status.value = AvatarRenderStatus(false, error = "Last 3D model crashed & was safely skipped. Try a lighter .glb.")
+            val stp = CrashGuard.getStep(ctx); CrashGuard.clearAvatar(ctx)
+            _status.value = AvatarRenderStatus(false, error = "3D crashed at [$stp] & skipped. Try lighter .glb/.vrm.")
         } else {
             val last = ctx.getSharedPreferences("humayra_prefs", 0).getString("active_avatar_path", "").orEmpty()
             if (last.isNotBlank() && File(last).exists()) {
@@ -79,26 +81,29 @@ class FilamentAvatarController(private val ctx: Context) {
     }
     fun loadFile(file: File, kind: AvatarSourceKind = AvatarSourceKind.USER_IMPORTED): Boolean {
         val mv = viewer ?: return false
-        val chk = GlbValidator.validate(file)
-        if (chk is GlbCheckResult.Invalid) { _status.value = _status.value.copy(loaded = false, error = chk.reason); return false }
-        val len = file.length()
-        if (len > 55L * 1024 * 1024) { _status.value = AvatarRenderStatus(false, error = "3D file >55MB (unsafe for 6GB RAM)"); return false }
+        _status.value = _status.value.copy(detail = "Optimizing 3D textures...", error = null)
+        val opt = GlbTextureOptimizer.prepare(ctx, file)
+        val ready = when (opt) {
+            is GlbOptResult.Rejected -> { _status.value = AvatarRenderStatus(false, error = opt.reason); return false }
+            is GlbOptResult.Ready -> opt.file
+        }
+        val len = ready.length()
         val mi = ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }
-        if (mi.availMem < 350L * 1024 * 1024) { _status.value = AvatarRenderStatus(false, error = "Low free RAM (<350MB) for 3D load"); return false }
+        if (mi.availMem < 300L * 1024 * 1024) { _status.value = AvatarRenderStatus(false, error = "Low free RAM (<300MB) for 3D"); return false }
+        if (len > 4L * 1024 * 1024) { LocalLlamaEngine.releaseAll(); System.gc() }
+        val isGlb = ready.extension.equals("glb", true) || ready.extension.equals("vrm", true)
         return try {
-            if (len > 5L * 1024 * 1024) { com.humayra.goddess.ai.LocalLlamaEngine.releaseAll(); System.gc() }
-            val buf = FileInputStream(file).channel.use { ch ->
-                val b = ByteBuffer.allocateDirect(len.toInt()); while (b.hasRemaining()) if (ch.read(b) < 0) break; b.flip(); b
-            }
+            val buf = FileInputStream(ready).channel.use { ch -> val b = ByteBuffer.allocateDirect(len.toInt()); while (b.hasRemaining()) if (ch.read(b) < 0) break; b.flip(); b }
             boneIds.clear(); baseMats.clear(); morphEntities.clear(); okFrames = 0
-            runCatching { mv.destroyModel() }
-            CrashGuard.setCanary(ctx, true)
-            if ((chk as GlbCheckResult.Valid).isGlb) mv.loadModelGlb(buf) else mv.loadModelGltf(buf) { uri -> loadRelative(file.parentFile, uri) }
-            if (mv.asset == null) { CrashGuard.setCanary(ctx, false); _status.value = AvatarRenderStatus(false, error = "Unsupported 3D/VRM asset"); return false }
-            mv.transformToUnitCube(); scanAsset(mv, file, kind)
-            _status.value.error == null
+            CrashGuard.setCanary(ctx, true); CrashGuard.setStep(ctx, "DESTROY_OLD"); runCatching { mv.destroyModel() }
+            CrashGuard.setStep(ctx, "LOAD_GLB")
+            if (isGlb) mv.loadModelGlb(buf) else mv.loadModelGltf(buf) { uri -> loadRelative(file.parentFile, uri) }
+            if (mv.asset == null) { CrashGuard.clearAvatar(ctx); _status.value = AvatarRenderStatus(false, error = "Unsupported 3D/VRM asset"); return false }
+            CrashGuard.setStep(ctx, "UNIT_CUBE"); mv.transformToUnitCube()
+            CrashGuard.setStep(ctx, "SCAN_ASSET"); scanAsset(mv, file, kind)
+            CrashGuard.setStep(ctx, "FIRST_FRAME"); setVisible(true); resume(); _status.value.error == null
         } catch (t: Throwable) {
-            CrashGuard.clearAvatar(ctx); runCatching { mv.destroyModel() }
+            CrashGuard.clearAvatar(ctx); setVisible(false); runCatching { mv.destroyModel() }
             _status.value = AvatarRenderStatus(false, error = "3D Load Failed: ${t.message}"); false
         }
     }
@@ -116,7 +121,11 @@ class FilamentAvatarController(private val ctx: Context) {
                 val ti = tm.getInstance(e)
                 if (ti != 0) {
                     val m = FloatArray(16); tm.getTransform(ti, m); baseMats[e] = m
-                    listOf("head", "neck", "spine", "chest", "hips", "leftarm", "rightarm", "upperarm_l", "upperarm_r").forEach { k -> if (nm.contains(k) && !boneIds.containsKey(k)) boneIds[k] = e }
+                    listOf("head", "neck", "spine", "chest", "hips").forEach { k -> if (nm.contains(k) && !boneIds.containsKey(k)) boneIds[k] = e }
+                    val isL = nm.contains("_l") || nm.contains("left") || nm.contains("l_")
+                    val isR = nm.contains("_r") || nm.contains("right") || nm.contains("r_")
+                    if (nm.contains("upperarm") || nm.contains("upper_arm") || nm.contains("leftarm") || nm.contains("rightarm")) { if (isL) boneIds.putIfAbsent("arm_l", e) else if (isR) boneIds.putIfAbsent("arm_r", e) }
+                    if (nm.contains("upperleg") || nm.contains("upper_leg") || nm.contains("thigh")) { if (isL) boneIds.putIfAbsent("leg_l", e) else if (isR) boneIds.putIfAbsent("leg_r", e) }
                 }
             }
             val ri = rm.getInstance(e); val mc = if (ri != 0) rm.getMorphTargetCount(ri) else 0
@@ -132,14 +141,12 @@ class FilamentAvatarController(private val ctx: Context) {
     }
     fun setMotion(m: AvatarMotion) { motion = m; motionStartNs = System.nanoTime() }
     fun setJoystick(dx: Float, dz: Float, dyaw: Float) { joyX = (joyX + dx).coerceIn(-0.9f, 0.9f); joyZ = (joyZ + dz).coerceIn(-0.9f, 0.9f); joyYaw = (joyYaw + dyaw) % 360f }
-    fun resetPosition() { joyX = 0f; joyZ = 0f; joyYaw = 0f; setMotion(AvatarMotion.IDLE) }
+    fun resetPosition() { joyX = 0f; joyZ = 0f; joyYaw = 0f; activeArm = 0f; activeHipY = 0f; activeNod = 0f; setMotion(AvatarMotion.IDLE) }
+    fun capturePose(name: String) = CustomPose(name, joyYaw, 0f, activeNod, activeArm, activeHipY, 1f)
     fun applyCustomPose(p: CustomPose) { customPose = p; joyYaw = p.yawDeg; activeNod = p.headNodDeg; activeArm = p.armRaise; activeHipY = p.hipOffsetY; setMotion(AvatarMotion.CUSTOM) }
     fun resume() { if (!running && viewer != null) { running = true; Choreographer.getInstance().postFrameCallback(frameCb) } }
     fun pause() { running = false; Choreographer.getInstance().removeFrameCallback(frameCb) }
-    fun detach() {
-        pause()
-        keyLight = 0; rimLight = 0; viewer = null; sv = null; boneIds.clear(); baseMats.clear(); morphEntities.clear()
-    }
+    fun detach() { pause(); keyLight = 0; rimLight = 0; viewer = null; sv = null; boneIds.clear(); baseMats.clear(); morphEntities.clear() }
     private fun stepFrame(ns: Long) {
         val mv = viewer ?: return; val asset = mv.asset ?: return
         val t = (ns - startNs) / 1_000_000_000f; val mt = (ns - motionStartNs) / 1_000_000_000f
@@ -159,37 +166,57 @@ class FilamentAvatarController(private val ctx: Context) {
         for (k in keys) for (i in 0 until anim.animationCount) { if (anim.getAnimationName(i).orEmpty().lowercase().contains(k)) return i }
         return 0
     }
+    private fun rotBone(tm: TransformManager, key: String, ax: Float, ay: Float, az: Float) {
+        boneIds[key]?.let { e -> baseMats[e]?.let { bm ->
+            val ti = tm.getInstance(e); if (ti == 0) return@let
+            val r = FloatArray(16); val o = FloatArray(16); Matrix.setIdentityM(r, 0)
+            if (ax != 0f) Matrix.rotateM(r, 0, ax, 1f, 0f, 0f); if (ay != 0f) Matrix.rotateM(r, 0, ay, 0f, 1f, 0f); if (az != 0f) Matrix.rotateM(r, 0, az, 0f, 0f, 1f)
+            Matrix.multiplyMM(o, 0, bm, 0, r, 0); tm.setTransform(ti, o)
+        } }
+    }
+    private fun rotBone(tm: TransformManager, key: String, ax: Float, ay: Float, az: Float) {
+        boneIds[key]?.let { e -> baseMats[e]?.let { bm ->
+            val ti = tm.getInstance(e); if (ti == 0) return@let
+            val r = FloatArray(16); val o = FloatArray(16); Matrix.setIdentityM(r, 0)
+            if (ax != 0f) Matrix.rotateM(r, 0, ax, 1f, 0f, 0f); if (ay != 0f) Matrix.rotateM(r, 0, ay, 0f, 1f, 0f); if (az != 0f) Matrix.rotateM(r, 0, az, 0f, 0f, 1f)
+            Matrix.multiplyMM(o, 0, bm, 0, r, 0); tm.setTransform(ti, o)
+        } }
+    }
     private fun applyProceduralRig(mv: ModelViewer, asset: FilamentAsset, t: Float, mt: Float) {
         val tm = mv.engine.transformManager; val ri = tm.getInstance(asset.root)
-        val swayX = sin(t * 1.1f) * 0.015f; val breathY = sin(t * 2.1f) * 0.012f
         val sitY = if (motion == AvatarMotion.SIT) -0.22f else if (motion == AvatarMotion.CUSTOM) activeHipY else 0f
-        val walkZ = if (motion == AvatarMotion.WALK) sin(t * 4.5f) * 0.04f else 0f
-        val turnDeg = if (motion == AvatarMotion.TURN) (mt * 65f) % 360f else 0f
+        val walkBob = if (motion == AvatarMotion.WALK) abs(sin(t * 9f)) * 0.025f else sin(t * 2.1f) * 0.012f
+        val walkZ = if (motion == AvatarMotion.WALK) sin(t * 4.5f) * 0.05f else 0f
+        val turnDeg = if (motion == AvatarMotion.TURN) (mt * 75f) % 360f else 0f
         if (ri != 0) {
             val d = FloatArray(16); val out = FloatArray(16); Matrix.setIdentityM(d, 0)
-            Matrix.translateM(d, 0, joyX + swayX, breathY + sitY, joyZ + walkZ)
+            Matrix.translateM(d, 0, joyX + sin(t * 1.1f) * 0.015f, walkBob + sitY, joyZ + walkZ)
             Matrix.rotateM(d, 0, joyYaw + turnDeg + sin(t * 0.7f) * 4f, 0f, 1f, 0f)
             Matrix.multiplyMM(out, 0, d, 0, baseRootMat, 0); tm.setTransform(ri, out)
         }
-        (boneIds["head"] ?: boneIds["neck"])?.let { e ->
-            baseMats[e]?.let { bm ->
-                val out = FloatArray(16); val rot = FloatArray(16); Matrix.setIdentityM(rot, 0)
-                val nod = when (motion) { AvatarMotion.LISTEN -> 8f; AvatarMotion.SPEAK -> sin(t * 5f) * 6f; AvatarMotion.CUSTOM -> activeNod; else -> sin(t * 0.9f) * 4f }
-                val look = if (motion == AvatarMotion.LISTEN) 10f else sin(t * 0.65f) * 9f
-                Matrix.rotateM(rot, 0, nod, 1f, 0f, 0f); Matrix.rotateM(rot, 0, look, 0f, 1f, 0f)
-                Matrix.multiplyMM(out, 0, bm, 0, rot, 0); tm.setTransform(tm.getInstance(e), out)
-            }
-        }
+        val nod = when (motion) { AvatarMotion.LISTEN -> 8f; AvatarMotion.SPEAK -> sin(t * 5f) * 6f; AvatarMotion.STRETCH -> -12f; AvatarMotion.CUSTOM -> activeNod; else -> sin(t * 0.9f) * 4f }
+        val look = if (motion == AvatarMotion.LISTEN) 10f else sin(t * 0.65f) * 9f
+        rotBone(tm, "head", nod, look, 0f); if (!boneIds.containsKey("head")) rotBone(tm, "neck", nod, look, 0f)
+        val lZ = when (motion) { AvatarMotion.WAVE -> 122f + sin(t * 6f) * 26f; AvatarMotion.STRETCH -> 150f; AvatarMotion.SIT -> -48f; AvatarMotion.CUSTOM -> -64f + activeArm; else -> -64f + sin(t * 2f) * 2f }
+        val rZ = when (motion) { AvatarMotion.STRETCH -> -150f; AvatarMotion.SIT -> 48f; AvatarMotion.CUSTOM -> 64f - activeArm; else -> 64f - sin(t * 2f) * 2f }
+        val sw = if (motion == AvatarMotion.WALK) sin(t * 4.5f) * 26f else 0f
+        rotBone(tm, "arm_l", sw, 0f, lZ); rotBone(tm, "arm_r", -sw, 0f, rZ)
+        val legX = if (motion == AvatarMotion.SIT) -75f else sw * 1.1f
+        rotBone(tm, "leg_l", -legX, 0f, 0f); rotBone(tm, "leg_r", legX, 0f, 0f)
     }
     private fun applyMorphs(mv: ModelViewer, t: Float) {
         if (morphEntities.isEmpty()) return
-        val rm = mv.engine.renderableManager
-        val blink = if ((t % 4.2f) > 4.02f) 1f else 0f
-        val talk = if (motion == AvatarMotion.SPEAK) abs(sin(t * 14f)) * 0.75f else 0f
-        val smile = if (motion == AvatarMotion.SMILE || motion == AvatarMotion.WAVE) 0.7f else 0.15f
+        val rm = mv.engine.renderableManager; val blink = if ((t % 4.2f) > 4.02f) 1f else 0f
+        val talk = if (motion == AvatarMotion.SPEAK) abs(sin(t * 14f)) * 0.78f else 0f
+        val smile = if (motion == AvatarMotion.SMILE || motion == AvatarMotion.WAVE) 0.75f else 0.12f
         morphEntities.forEach { (e, mc, names) ->
             val ri = rm.getInstance(e); if (ri == 0 || rm.getMorphTargetCount(ri) != mc) return@forEach
-            val w = FloatArray(mc) { i -> val n = names.getOrElse(i) { "" }; when { n.contains("blink") || n.contains("eye") -> blink; n.contains("mouth") || n.contains("jaw") || n.contains("viseme") || n.contains("aa") -> talk; n.contains("smile") || n.contains("happy") -> smile; else -> 0f } }
+            val w = FloatArray(mc) { i -> val n = names.getOrElse(i) { "" }; when {
+                n.contains("blink") || n.contains("eye_close") -> blink
+                n == "a" || n == "o" || n.endsWith("_a") || n.contains("mth_a") || n.contains("mouth") || n.contains("jaw") || n.contains("viseme") || n.contains("aa") -> talk
+                n.contains("smile") || n.contains("happy") || n.contains("joy") || n.contains("fun") -> smile
+                else -> 0f
+            } }
             rm.setMorphWeights(ri, w, 0)
         }
     }

@@ -42,118 +42,118 @@ fun PortraitMainScreen(
     val store = remember { MotionPresetStore(ctx) }
     var poses by remember { mutableStateOf(store.list()) }
     var newPose by remember { mutableStateOf("") }
-    MaterialTheme(colorScheme = darkColorScheme(background = STheme.Bg, surface = STheme.Card, primary = STheme.Accent)) {
-        Box(Modifier.fillMaxSize().background(STheme.Bg)) {
-            if (wallBmp != null) Image(wallBmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.42f)
+    MaterialTheme(colorScheme = darkColorScheme(background = Cyber.Bg, surface = Cyber.Panel, primary = Cyber.Cyan)) {
+        Box(Modifier.fillMaxSize().background(Cyber.Bg)) {
+            CyberBackdrop(Modifier.fillMaxSize())
+            if (wallBmp != null) Image(wallBmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.38f)
             FilamentAvatarBox(ctrl, Modifier.fillMaxSize())
-            if (!st.loaded) {
-                Column(
-                    Modifier.align(Alignment.TopCenter).padding(top = 74.dp, start = 20.dp, end = 20.dp).background(Color(0xD9101726), RoundedCornerShape(18.dp))
-                        .border(1.dp, STheme.Border, RoundedCornerShape(18.dp)).padding(18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("🧊 3D Portrait Stage", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(st.error ?: st.detail, color = if (st.error != null) STheme.Danger else STheme.Sub, fontSize = 12.sp)
-                    SBtn("Import .glb / .gltf / .vrm", true, onClick = onImport3d)
-                    SBtn("Download Technical Rig Sample", onClick = onDlSample)
-                }
-            }
-            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(10.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().background(Color(0xB80B101D), RoundedCornerShape(16.dp))
-                        .border(1.dp, STheme.Border, RoundedCornerShape(16.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${ui.name} • ${ui.health}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onDoctor))
-                        Text("${ui.status} • ${ui.langBadge}", color = STheme.Accent, fontSize = 11.sp, maxLines = 1)
-                    }
-                    TextButton(onClick = onMaster) { Text(if (ui.masterOn) "ON" else "OFF", color = if (ui.masterOn) STheme.Good else STheme.Danger, fontWeight = FontWeight.Bold) }
-                    TextButton(onClick = onMute) { Text(if (ui.muted) "🔇" else "🔊", fontSize = 15.sp) }
-                    if (ui.appLockOn) TextButton(onClick = onLock) { Text("🔒", fontSize = 15.sp) }
-                    TextButton(onClick = onSettings) { Text("⚙️", fontSize = 16.sp) }
-                }
-                if (st.sourceKind == AvatarSourceKind.TECHNICAL_SAMPLE) {
-                    Text("Temporary Sample — NOT final 21+ HUMAYRA", color = STheme.Warn, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
-                }
-                ui.voiceWarn?.let { w ->
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp).background(Color(0xD9331C06), RoundedCornerShape(12.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("⚠️ $w", color = STheme.Warn, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { PrivacyVoiceGuard.openTtsSettings(ctx) }) { Text("Fix TTS", color = STheme.Accent, fontSize = 11.sp) }
-                    }
-                }
-                ui.confirmLbl?.let { lbl ->
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp).background(Color(0xE6281506), RoundedCornerShape(12.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(lbl, color = STheme.Warn, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = onConfirmOk) { Text("Confirm", color = STheme.Good, fontWeight = FontWeight.Bold) }
-                        TextButton(onClick = onConfirmNo) { Text("Cancel", color = STheme.Danger) }
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                if (showRig) {
-                    Column(Modifier.fillMaxWidth().background(Color(0xD90B101D), RoundedCornerShape(14.dp)).border(1.dp, STheme.Border, RoundedCornerShape(14.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(AvatarMotion.WAVE, AvatarMotion.SMILE, AvatarMotion.SIT, AvatarMotion.STAND, AvatarMotion.WALK, AvatarMotion.TURN, AvatarMotion.STRETCH, AvatarMotion.IDLE).forEach { m ->
-                                OutlinedButton(onClick = { ctrl.setMotion(m) }) { Text(m.name, fontSize = 11.sp) }
-                            }
-                        }
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("←" to { ctrl.setJoystick(-0.15f, 0f, 0f) }, "→" to { ctrl.setJoystick(0.15f, 0f, 0f) }, "↑" to { ctrl.setJoystick(0f, -0.15f, 0f) }, "↓" to { ctrl.setJoystick(0f, 0.15f, 0f) }, "⟲" to { ctrl.setJoystick(0f, 0f, -20f) }, "⟳" to { ctrl.setJoystick(0f, 0f, 20f) }, "Reset" to { ctrl.resetPosition() }).forEach { (l, a) ->
-                                OutlinedButton(onClick = a) { Text(l, fontSize = 11.sp) }
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedTextField(newPose, { newPose = it }, label = { Text("Pose name", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.weight(1f))
-                            Button(onClick = { val n = newPose.trim(); if (n.isNotEmpty()) { store.save(CustomPose(n)); poses = store.list(); newPose = "" } }) { Text("Save") }
-                        }
-                        if (poses.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            poses.forEach { p -> OutlinedButton(onClick = { ctrl.applyCustomPose(p) }) { Text(p.name, fontSize = 11.sp) } }
-                        }
-                    }
-                }
-                if (showHist) {
-                    Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).padding(top = 6.dp).background(Color(0xE60B101D), RoundedCornerShape(14.dp)).border(1.dp, STheme.Border, RoundedCornerShape(14.dp)).padding(10.dp).verticalScroll(rememberScrollState())) {
-                        ui.history.takeLast(24).forEach { msg -> Text(msg, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)) }
-                    }
-                }
-                if (ui.caption.isNotBlank() || ui.logs.isNotBlank()) {
-                    Column(Modifier.fillMaxWidth().padding(top = 6.dp).background(Color(0xCC0B101D), RoundedCornerShape(14.dp)).border(1.dp, STheme.Border, RoundedCornerShape(14.dp)).padding(10.dp)) {
+            BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(10.dp)) {
+                val wide = maxWidth > maxHeight
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CyberPanel(Modifier.fillMaxWidth(), cut = 12.dp) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Caption", color = STheme.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { showHist = !showHist }) { Text(if (showHist) "Hide Q&A" else "Full Q&A", color = STheme.Accent, fontSize = 11.sp) }
-                            TextButton(onClick = onDismissCap) { Text("✕", color = STheme.Sub, fontSize = 12.sp) }
+                            Text("👑", fontSize = 18.sp, modifier = Modifier.padding(end = 8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("${ui.name} • ${ui.health}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.clickable(onClick = onDoctor))
+                                Text("${ui.status} • ${ui.langBadge}", color = Cyber.Cyan, fontSize = 11.sp, maxLines = 1)
+                            }
+                            TextButton(onClick = onMaster) { Text(if (ui.masterOn) "ON" else "OFF", color = if (ui.masterOn) Cyber.Good else Cyber.Danger, fontWeight = FontWeight.Bold) }
+                            IconButton(Modifier.size(34.dp), onClick = onMute) { Text(if (ui.muted) "🔇" else "🔊", fontSize = 15.sp) }
+                            if (ui.appLockOn) IconButton(Modifier.size(34.dp), onClick = onLock) { Text("🔒", fontSize = 14.sp) }
+                            IconButton(Modifier.size(34.dp), onClick = onSettings) { Text("⚙️", fontSize = 16.sp) }
                         }
-                        if (ui.caption.isNotBlank()) Text(ui.caption, color = Color.White, fontSize = 13.sp, modifier = Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState()))
-                        if (ui.logs.isNotBlank()) Text(ui.logs, color = STheme.Good, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                     }
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    Modifier.fillMaxWidth().background(Color(0xD90B101D), RoundedCornerShape(16.dp))
-                        .border(1.dp, STheme.Border, RoundedCornerShape(16.dp)).padding(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(modifier = Modifier.size(36.dp), onClick = { showRig = !showRig }) { Text("🕹️", fontSize = 16.sp) }
-                    IconButton(modifier = Modifier.size(36.dp), onClick = onTools) { Text("⚡", fontSize = 16.sp) }
-                    OutlinedTextField(input, { input = it }, placeholder = { Text("Ask anything or command...", fontSize = 12.sp) }, singleLine = true, modifier = Modifier.weight(1f))
-                    IconButton(modifier = Modifier.size(36.dp), onClick = onMic) { Text("🎤", fontSize = 16.sp) }
-                    IconButton(modifier = Modifier.size(36.dp), onClick = { val t = input.trim(); if (t.isNotEmpty()) { input = ""; onSend(t) } else onOrb() }) {
-                        Text(if (input.isBlank()) "✦" else "➤", color = STheme.Accent, fontSize = 18.sp)
+                    if (st.sourceKind == AvatarSourceKind.TECHNICAL_SAMPLE) Text("Temporary Sample — NOT final 21+ HUMAYRA", color = Cyber.Warn, fontSize = 11.sp)
+                    ui.voiceWarn?.let { w ->
+                        CyberPanel(Modifier.fillMaxWidth(), cut = 8.dp, glow = listOf(Cyber.Warn, Cyber.Pink)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("⚠️ $w", color = Cyber.Warn, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { PrivacyVoiceGuard.openTtsSettings(ctx) }) { Text("Fix TTS", color = Cyber.Cyan, fontSize = 11.sp) }
+                            }
+                        }
+                    }
+                    ui.confirmLbl?.let { lbl ->
+                        CyberPanel(Modifier.fillMaxWidth(), cut = 8.dp, glow = listOf(Cyber.Warn, Cyber.Danger)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(lbl, color = Cyber.Warn, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                TextButton(onClick = onConfirmOk) { Text("Confirm", color = Cyber.Good, fontWeight = FontWeight.Bold) }
+                                TextButton(onClick = onConfirmNo) { Text("Cancel", color = Cyber.Danger) }
+                            }
+                        }
+                    }
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (wide) {
+                            CyberPanel(Modifier.weight(0.42f).fillMaxHeight(), cut = 12.dp) {
+                                Text("LIVE TELEMETRY", color = Cyber.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("3D Rig: ${if (st.loaded) "Active" else "None"}", color = Color.White, fontSize = 12.sp)
+                                Text("Mode: ${ui.langBadge}", color = Cyber.Sub, fontSize = 11.sp)
+                                Spacer(Modifier.weight(1f))
+                                if (!st.loaded) {
+                                    Text(st.error ?: st.detail, color = if (st.error != null) Cyber.Danger else Cyber.Sub, fontSize = 11.sp)
+                                    SBtn("Import .glb / .vrm", true, onClick = onImport3d)
+                                    SBtn("Download Test Sample", onClick = onDlSample)
+                                }
+                            }
+                        }
+                        Column(Modifier.weight(if (wide) 0.58f else 1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
+                            if (!wide && !st.loaded) {
+                                CyberPanel(Modifier.fillMaxWidth().padding(bottom = 8.dp), cut = 12.dp) {
+                                    Text("🧊 3D Hologram Stage", color = Cyber.Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(st.error ?: st.detail, color = if (st.error != null) Cyber.Danger else Cyber.Sub, fontSize = 11.sp)
+                                    SBtn("Import .glb / .gltf / .vrm", true, onClick = onImport3d)
+                                    SBtn("Download Technical Rig Sample", onClick = onDlSample)
+                                }
+                                Spacer(Modifier.weight(1f))
+                            } else Spacer(Modifier.weight(1f))
+                            if (showRig) {
+                                CyberPanel(Modifier.fillMaxWidth().padding(bottom = 6.dp), cut = 10.dp) {
+                                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf(AvatarMotion.WAVE, AvatarMotion.SMILE, AvatarMotion.SIT, AvatarMotion.STAND, AvatarMotion.WALK, AvatarMotion.TURN, AvatarMotion.STRETCH, AvatarMotion.IDLE).forEach { m ->
+                                            OutlinedButton(onClick = { ctrl.setMotion(m) }) { Text(m.name, fontSize = 11.sp) }
+                                        }
+                                    }
+                                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("←" to { ctrl.setJoystick(-0.15f, 0f, 0f) }, "→" to { ctrl.setJoystick(0.15f, 0f, 0f) }, "↑" to { ctrl.setJoystick(0f, -0.15f, 0f) }, "↓" to { ctrl.setJoystick(0f, 0.15f, 0f) }, "⟲" to { ctrl.setJoystick(0f, 0f, -20f) }, "⟳" to { ctrl.setJoystick(0f, 0f, 20f) }, "Reset" to { ctrl.resetPosition() }).forEach { (l, a) ->
+                                            OutlinedButton(onClick = a) { Text(l, fontSize = 11.sp) }
+                                        }
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedTextField(newPose, { newPose = it }, label = { Text("Pose", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.weight(1f))
+                                        Button(onClick = { val n = newPose.trim(); if (n.isNotEmpty()) { store.save(ctrl.capturePose(n)); poses = store.list(); newPose = "" } }) { Text("Save") }
+                                    }
+                                    if (poses.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        poses.forEach { p -> OutlinedButton(onClick = { ctrl.applyCustomPose(p) }) { Text(p.name, fontSize = 11.sp) } }
+                                    }
+                                }
+                            }
+                            if (showHist && ui.history.isNotEmpty()) CyberPanel(Modifier.fillMaxWidth().heightIn(max = 200.dp).padding(bottom = 6.dp), cut = 10.dp) {
+                                Column(Modifier.verticalScroll(rememberScrollState())) { ui.history.takeLast(20).forEach { Text(it, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(bottom = 5.dp)) } }
+                            }
+                            if (ui.caption.isNotBlank() || ui.logs.isNotBlank()) CyberPanel(Modifier.fillMaxWidth(), cut = 10.dp) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("HUMAYRA", color = Cyber.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    if (ui.history.isNotEmpty()) TextButton(onClick = { showHist = !showHist }) { Text(if (showHist) "Hide Q&A" else "Q&A (${ui.history.size})", color = Cyber.Violet, fontSize = 11.sp) }
+                                    IconButton(Modifier.size(28.dp), onClick = onDismissCap) { Text("✕", color = Cyber.Sub, fontSize = 12.sp) }
+                                }
+                                if (ui.caption.isNotBlank()) Text(ui.caption, color = Color.White, fontSize = 13.sp, modifier = Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState()))
+                                if (ui.logs.isNotBlank()) Text(ui.logs, color = Cyber.Good, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                            }
+                        }
+                    }
+                    CyberPanel(Modifier.fillMaxWidth(), cut = 12.dp, glow = listOf(Cyber.Violet, Cyber.Cyan)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(Modifier.size(36.dp), onClick = { showRig = !showRig }) { Text("🕹️", fontSize = 16.sp) }
+                            IconButton(Modifier.size(36.dp), onClick = onTools) { Text("⚡", fontSize = 16.sp) }
+                            OutlinedTextField(input, { input = it }, placeholder = { Text("Ask anything or command...", fontSize = 12.sp) }, singleLine = true, modifier = Modifier.weight(1f))
+                            IconButton(Modifier.size(36.dp), onClick = onMic) { Text("🎤", fontSize = 16.sp) }
+                            IconButton(Modifier.size(36.dp), onClick = { val t = input.trim(); if (t.isNotEmpty()) { input = ""; onSend(t) } else onOrb() }) {
+                                Text(if (input.isBlank()) "✦" else "➤", color = Cyber.Cyan, fontSize = 18.sp)
+                            }
+                        }
                     }
                 }
             }
-            if (ui.orbOpen) {
-                Box(Modifier.fillMaxSize().background(Color(0xEB070A12)).clickable(onClick = onMic)) {
-                    Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Box(Modifier.size(120.dp).background(STheme.Accent.copy(0.22f), CircleShape).border(2.dp, STheme.Accent, CircleShape), contentAlignment = Alignment.Center) {
-                            Text("✦", color = STheme.Accent, fontSize = 40.sp)
-                        }
-                        Text(ui.orbState, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        if (ui.orbReply.isNotBlank()) Text(ui.orbReply, color = STheme.Sub, fontSize = 14.sp)
-                        SBtn("End Voice Session", danger = true, onClick = onOrbClose)
-                    }
-                }
-            }
+            if (ui.orbOpen) CyberVoiceOrb(ui.orbState, ui.orbReply, onMic, onOrbClose)
         }
     }
 }

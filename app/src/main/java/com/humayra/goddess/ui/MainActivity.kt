@@ -52,7 +52,7 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); cfg = AppConfig(this); mem = MemoryStore(this); ctrl = FilamentAvatarController(this)
-        sess = HumayraSession(this, cfg, mem, ctrl) { reqPerms() }; applyFlags(); CrashGuard.readAndClearCrash(this)?.let { AlertDialog.Builder(this).setTitle("⚠️ Crash Recovered").setMessage(it.take(900)).setPositiveButton("OK", null).show() }; sess.initTts(); sess.syncUi(); ensureCare(); handleIntent(intent); checkLock()
+        sess = HumayraSession(this, cfg, mem, ctrl) { reqPerms() }; applyFlags(); (CrashGuard.readAndClearCrash(this) ?: if (CrashGuard.isCanarySet(this)) "Native 3D crash at [${CrashGuard.getStep(this)}]" else null)?.let { AlertDialog.Builder(this).setTitle("⚠️ Crash Recovered").setMessage(it.take(900)).setPositiveButton("OK", null).show() }; sess.initTts(); sess.syncUi(); ensureCare(); handleIntent(intent); checkLock()
         setContent {
             if (!unlocked && cfg.appLockEnabled && cfg.realPinHash.isNotBlank()) VaultLockOverlay(cfg, lockFail, { handlePin(it) }, { checkLock() })
             else Box(Modifier.fillMaxSize()) {
