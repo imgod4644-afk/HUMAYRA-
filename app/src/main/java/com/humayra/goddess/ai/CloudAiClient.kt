@@ -34,7 +34,7 @@ object CloudAiClient {
                 }
             }
         }
-        return listOf("google/gemma-3-27b-it:free", "meta-llama/llama-3.3-70b-instruct:free", "mistralai/mistral-small-3.1-24b-instruct:free", "openrouter/free")
+        return listOf("google/gemini-2.0-flash-exp:free", "google/gemma-3-27b-it:free", "meta-llama/llama-3.3-70b-instruct:free", "mistralai/mistral-small-3.1-24b-instruct:free", "openrouter/free")
     }
     fun availableTargets(cfg: AppConfig): List<ApiTarget> {
         val raw = listOf(
@@ -89,8 +89,7 @@ object CloudAiClient {
             val arr = JSONArray().put(JSONObject().put("type", "text").put("text", userText)).put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,${Base64.encodeToString(img, Base64.NO_WRAP)}")))
             msgs.put(JSONObject().put("role", "user").put("content", arr))
         } else msgs.put(JSONObject().put("role", "user").put("content", userText))
-        val body = JSONObject().put("model", model).put("messages", msgs).put("temperature", 0.72).put("max_tokens", 700).put("stream", true)
-        if (t.prov == "OPENROUTER") body.put("reasoning", JSONObject().put("effort", "low").put("exclude", true))
+        val body = JSONObject().put("model", model).put("messages", msgs).put("temperature", 0.72).put("max_tokens", 1400).put("stream", true)
         val req = Request.Builder().url(url).header("Authorization", "Bearer ${t.key}").header("User-Agent", "Mozilla/5.0").header("HTTP-Referer", "https://humayra.local").header("X-Title", "HUMAYRA").post(body.toString().toRequestBody("application/json".toMediaType())).build()
         http.newCall(req).execute().use { res ->
             if (!res.isSuccessful) error("HTTP ${res.code}: ${res.body?.string().orEmpty().take(120)}")
@@ -124,7 +123,7 @@ object CloudAiClient {
         }
         val req = Request.Builder().url(url).header("x-goog-api-key", t.key).post(root.toString().toRequestBody("application/json".toMediaType())).build()
         var gErr = "Gemini Err"; val targets = if (t.key.startsWith("AQ.")) listOf(Request.Builder().url("https://aiplatform.googleapis.com/v1/publishers/google/models/$model:generateContent?key=${t.key}").post(root.toString().toRequestBody("application/json".toMediaType())).build()) else listOf(req); val resPair = targets
-            .firstNotNullOfOrNull { r -> http.newCall(r).execute().use { res -> val b = res.body?.string().orEmpty(); if (res.isSuccessful) b else { gErr = "Gemini ${res.code}: ${b.take(120)}"; null } } } ?: error(gErr)
+            .firstNotNullOfOrNull { r -> http.newCall(r).execute().use { res -> val b = res.body?.string().orEmpty(); if (res.isSuccessful) b else { gErr = "if (res.code == 403) "Gemini 403: AIza key নিন (AQ. নয়)" else "Gemini ${res.code}: ${b.take(100)}""; null } } } ?: error(gErr)
         val parts = JSONObject(resPair).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
             val txt = (0 until (parts?.length() ?: 0)).mapNotNull { i -> val p = parts?.optJSONObject(i); if (p != null && !p.isNull("text")) p.optString("text", "") else null }.joinToString("").trim()
             if (txt.isEmpty()) error("Gemini empty") else { onDelta(com.humayra.goddess.actions.ActionParser.parse(txt).spokenText); return txt }

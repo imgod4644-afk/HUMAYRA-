@@ -5,7 +5,9 @@ import android.content.*
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.ContextCompat
-import com.humayra.goddess.shizuku.ShizukuBridge
+import com.humayra.goddess.security.CyberShield
+import com.humayra.goddess.service.HumayraAccessibilityService
+import com.humayra.goddess.shizuku.*
 import kotlinx.coroutines.*
 object SafeActionGates {
     private val blocked = listOf("rm -rf", "mkfs", "dd if=", "reboot", "shutdown", "pm uninstall", "format ", ">/dev/")
@@ -35,5 +37,23 @@ object SafeActionGates {
             ctx.startActivity(Intent(if (ok) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:$num")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         return "⏳ Confirm call"
+    }
+    fun confirmShizukuTap(ctx: Context, target: String, cb: ActionCallbacks): String {
+        if (!ShizukuBridge.hasPermission()) return "❌ Shizuku অফ।"
+        if (CyberShield.isSensitiveScreen(HumayraAccessibilityService.activePackage, HumayraAccessibilityService.activeScreenText, emptySet())) return "🛡️ Blocked on sensitive screen"
+        cb.onConfirmRequired("Shizuku দিয়ে '$target' চাপব?") { CoroutineScope(Dispatchers.IO).launch { ShizukuUiHelper.tapByText(ctx, listOf(target), 300L) } }
+        return "⏳ Confirm Shizuku tap"
+    }
+    fun confirmShizukuType(ctx: Context, txt: String, cb: ActionCallbacks): String {
+        if (!ShizukuBridge.hasPermission()) return "❌ Shizuku অফ।"
+        cb.onConfirmRequired("Shizuku দিয়ে টাইপ করব: ${txt.take(30)}?") { CoroutineScope(Dispatchers.IO).launch { ShizukuBridge.injectText(ctx, txt) } }
+        return "⏳ Confirm Shizuku type"
+    }
+    fun confirmEmailSend(ctx: Context, to: String, sub: String, body: String, cb: ActionCallbacks): String {
+        val msg = WebResearchAndComms.sendEmail(ctx, to, sub, body)
+        if (ShizukuBridge.hasPermission() && to.isNotBlank() && body.isNotBlank()) {
+            cb.onConfirmRequired("Gmail-এ '$to' তে Send চাপব?") { CoroutineScope(Dispatchers.IO).launch { ShizukuUiHelper.tapByText(ctx, listOf("Send", "পাঠান"), 1400L) } }
+        }
+        return msg
     }
 }

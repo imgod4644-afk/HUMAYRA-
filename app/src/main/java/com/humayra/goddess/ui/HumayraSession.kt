@@ -102,18 +102,18 @@ class HumayraSession(
                 mem.appendHistory("assistant", sp); syncUi(); ui = ui.copy(status = "Instant", caption = sp, logs = logs.joinToString(" | ")); speak(sp); return@launch
             }
             var cur = text
-            for (step in 0..2) {
+            for (step in 0..5) {
                 var buf = ""; var tick = 0L
                 val (raw, eng) = HybridBrain.ask(act, cur, if (step == 0) img else null) { d ->
                     buf += d; val now = SystemClock.uptimeMillis()
                     if (now - tick > 70L || d.contains("\n")) { tick = now; act.runOnUiThread { ui = ui.copy(caption = buf) } }
                 }
-                val p = ActionParser.parse(raw); val cap = p.spokenText.ifBlank { if (p.actions.isNotEmpty()) "হয়ে গেছে!" else "আবার বলো?" }
-                mem.appendHistory("assistant", cap); syncUi(); ui = ui.copy(status = eng, caption = cap); speak(p.voiceText)
+                val p = ActionParser.parse(raw); val cap = p.spokenText.replace("**", "").ifBlank { if (p.actions.isNotEmpty()) "হয়ে গেছে!" else "আবার বলো?" }
+                mem.appendHistory("assistant", cap); syncUi(); ui = ui.copy(status = "Step ${step + 1} • $eng", caption = cap); speak(p.voiceText)
                 val logs = if (p.actions.isNotEmpty()) ActionExecutor.executeAll(act, p.actions, cbs()) else emptyList()
                 if (logs.isNotEmpty()) ui = ui.copy(logs = logs.joinToString(" | "))
-                if (!p.needsContinue || logs.isEmpty() || step == 2) break
-                delay(650); cur = "Step done (${logs.joinToString("; ")}). Continue."
+                if (!p.needsContinue || logs.isEmpty() || step == 5) break
+                delay(650); cur = "Tool results: ${logs.joinToString(" | ")}. Continue or give verified summary."
             }
         }
     }

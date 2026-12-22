@@ -9,6 +9,7 @@ import java.nio.*
 sealed class GlbOptResult {
     data class Ready(val file: File, val info: String) : GlbOptResult()
     data class Rejected(val reason: String) : GlbOptResult()
+    data class UseVrmStage(val file: File, val info: String) : GlbOptResult()
 }
 object GlbTextureOptimizer {
     fun prepare(ctx: Context, src: File): GlbOptResult {
@@ -24,6 +25,7 @@ object GlbTextureOptimizer {
         val json = runCatching { JSONObject(String(rawBytes, 20, jLen, Charsets.UTF_8)) }.getOrElse { return GlbOptResult.Rejected("Invalid GLB JSON") }
         val req = json.optJSONArray("extensionsRequired")?.toString().orEmpty()
         if (req.contains("draco", true) || req.contains("meshopt", true) || req.contains("basisu", true)) return GlbOptResult.Rejected("Unsupported compression: $req")
+        val skins = json.optJSONArray("skins"); var maxJ = 0; if (skins != null) for (si in 0 until skins.length()) maxJ = maxOf(maxJ, skins.optJSONObject(si)?.optJSONArray("joints")?.length() ?: 0); if (maxJ > 256 || json.optJSONObject("extensions")?.has("VRM") == true) return GlbOptResult.UseVrmStage(src, "VRM Rig ($maxJ bones)")
         val imgs = json.optJSONArray("images") ?: return GlbOptResult.Ready(src, "No images")
         val bvs = json.optJSONArray("bufferViews") ?: return GlbOptResult.Ready(src, "No bufferViews")
         val binStart = 20 + jLen; if (binStart + 8 >= rawBytes.size) return GlbOptResult.Ready(src, "No BIN chunk")

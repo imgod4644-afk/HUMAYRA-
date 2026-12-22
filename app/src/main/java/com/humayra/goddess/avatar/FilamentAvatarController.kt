@@ -85,6 +85,7 @@ class FilamentAvatarController(private val ctx: Context) {
         val opt = GlbTextureOptimizer.prepare(ctx, file)
         val ready = when (opt) {
             is GlbOptResult.Rejected -> { _status.value = AvatarRenderStatus(false, error = opt.reason); return false }
+            is GlbOptResult.UseVrmStage -> { runCatching { mv.destroyModel() }; setVisible(false); CrashGuard.setCanary(ctx, false); CrashGuard.setStep(ctx, "WEB_VRM"); _status.value = AvatarRenderStatus(true, kind, file.name, opt.info, 0, 0, 0, null, true, file.absolutePath); return true }
             is GlbOptResult.Ready -> opt.file
         }
         val len = ready.length()
@@ -137,7 +138,7 @@ class FilamentAvatarController(private val ctx: Context) {
         val clips = asset.getInstance()?.animator?.animationCount ?: 0
         val tag = if (kind == AvatarSourceKind.TECHNICAL_SAMPLE) "Temporary Technical Rig Sample (NOT final 21+ HUMAYRA)" else file.name
         val mSum = morphEntities.sumOf { it.second }
-        _status.value = AvatarRenderStatus(true, kind, tag, "Bones:${boneIds.size} Morphs:$mSum Clips:$clips", boneIds.size, mSum, clips, null)
+        _status.value = AvatarRenderStatus(true, kind, tag, "Bones:${boneIds.size} Morphs:$mSum Clips:$clips", boneIds.size, mSum, clips, null, false, file.absolutePath)
     }
     fun setMotion(m: AvatarMotion) { motion = m; motionStartNs = System.nanoTime() }
     fun setJoystick(dx: Float, dz: Float, dyaw: Float) { joyX = (joyX + dx).coerceIn(-0.9f, 0.9f); joyZ = (joyZ + dz).coerceIn(-0.9f, 0.9f); joyYaw = (joyYaw + dyaw) % 360f }

@@ -29,7 +29,7 @@ object CyberShield {
         val low = cmd.trim().lowercase()
         val blocked = listOf("rm ", "rm\t", "rmdir", "mkfs", "dd ", "pm uninstall", "curl ", "wget ", "nc ", "reboot", "shutdown", "fastboot", "chmod 777", "> /")
         if (blocked.any { low.contains(it) }) return false
-        val allowed = listOf("svc ", "cmd ", "settings ", "am force-stop", "pm grant ", "pm disable-user", "pm enable", "pm trim-caches", "dumpsys ", "cat /sys/class/thermal", "top ", "input ", "screencap")
+        val allowed = listOf("svc ", "cmd ", "settings ", "am force-stop", "pm grant ", "pm disable-user", "pm enable", "pm trim-caches", "dumpsys ", "cat /sys/class/thermal", "top ", "input ", "screencap", "uiautomator ", "uiautomator ")
         return allowed.any { low.startsWith(it) }
     }
 

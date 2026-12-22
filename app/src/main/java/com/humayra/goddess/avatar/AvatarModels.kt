@@ -25,7 +25,7 @@ data class AvatarRenderStatus(
     val boneCount: Int = 0,
     val morphCount: Int = 0,
     val clipCount: Int = 0,
-    val error: String? = null
+    val error: String? = null, val useWebVrm: Boolean = false, val path: String = ""
 )
 
 sealed class GlbCheckResult {

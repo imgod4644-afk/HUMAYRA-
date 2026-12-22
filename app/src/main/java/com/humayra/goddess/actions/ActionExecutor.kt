@@ -120,7 +120,13 @@ object ActionExecutor {
         "device_control" -> { val stg = a.optString("setting"); val v = a.optString("value", "on"); when { stg.equals("force_stop", true) -> SafeActionGates.confirmForceStop(ctx, v, cb); stg.equals("keep_screen_on", true) -> { val on = !v.equals("off", true) && v != "0"; cb.onKeepScreenOn(on); "✅ Screen Awake ${if (on) "ON" else "OFF"}" }; else -> DeviceSettingsRedirect.control(ctx, stg, v) } }
         "open_setting" -> DeviceSettingsRedirect.openExactSetting(ctx, a.optString("setting"))
         "keep_screen_on" -> { val on = a.optBoolean("on", true); cb.onKeepScreenOn(on); "✅ Screen Awake ${if (on) "ON" else "OFF"}" }
-        "send_email" -> WebResearchAndComms.sendEmail(ctx, a.optString("to"), a.optString("subject"), a.optString("body"))
+        "send_email" -> SafeActionGates.confirmEmailSend(ctx, a.optString("to"), a.optString("subject"), a.optString("body"), cb)
+        "shizuku_tap" -> SafeActionGates.confirmShizukuTap(ctx, a.optString("text"), cb)
+        "shizuku_read_screen" -> com.humayra.goddess.shizuku.ShizukuUiHelper.readScreen(ctx)
+        "shizuku_type" -> SafeActionGates.confirmShizukuType(ctx, a.optString("text"), cb)
+        "shizuku_scroll" -> com.humayra.goddess.shizuku.ShizukuUiHelper.scroll(ctx, a.optString("direction", "down"))
+        "http_fetch" -> JarvisAgentTools.httpFetch(a.optString("url"), a.optString("method", "GET"), a.optString("body"))
+        "manage_app" -> JarvisAgentTools.manageApp(ctx, a.optString("app"), a.optString("op", "info"), cb)
         "send_sms" -> WebResearchAndComms.sendSms(ctx, a.optString("to"), a.optString("body"))
         "web_research" -> WebResearchAndComms.researchOnline(a.optString("query"))
         "wait_ms" -> { delay(a.optLong("ms", 700L).coerceIn(100L, 5000L)); "✅ Waited" }
