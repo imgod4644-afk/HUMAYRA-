@@ -123,7 +123,7 @@ object CloudAiClient {
         }
         val req = Request.Builder().url(url).header("x-goog-api-key", t.key).post(root.toString().toRequestBody("application/json".toMediaType())).build()
         var gErr = "Gemini Err"; val targets = if (t.key.startsWith("AQ.")) listOf(Request.Builder().url("https://aiplatform.googleapis.com/v1/publishers/google/models/$model:generateContent?key=${t.key}").post(root.toString().toRequestBody("application/json".toMediaType())).build()) else listOf(req); val resPair = targets
-            .firstNotNullOfOrNull { r -> http.newCall(r).execute().use { res -> val b = res.body?.string().orEmpty(); if (res.isSuccessful) b else { gErr = "if (res.code == 403) "Gemini 403: AIza key নিন (AQ. নয়)" else "Gemini ${res.code}: ${b.take(100)}""; null } } } ?: error(gErr)
+            .firstNotNullOfOrNull { r -> http.newCall(r).execute().use { res -> val b = res.body?.string().orEmpty(); if (res.isSuccessful) b else { gErr = if (res.code == 403) "Gemini 403: Use AIza key" else "Gemini ${res.code}: ${b.take(100)}"; null } } } ?: error(gErr)
         val parts = JSONObject(resPair).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
             val txt = (0 until (parts?.length() ?: 0)).mapNotNull { i -> val p = parts?.optJSONObject(i); if (p != null && !p.isNull("text")) p.optString("text", "") else null }.joinToString("").trim()
             if (txt.isEmpty()) error("Gemini empty") else { onDelta(com.humayra.goddess.actions.ActionParser.parse(txt).spokenText); return txt }
