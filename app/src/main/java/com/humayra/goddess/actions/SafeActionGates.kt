@@ -50,10 +50,18 @@ object SafeActionGates {
         return "⏳ Confirm Shizuku type"
     }
     fun confirmEmailSend(ctx: Context, to: String, sub: String, body: String, cb: ActionCallbacks): String {
-        val msg = WebResearchAndComms.sendEmail(ctx, to, sub, body)
-        if (ShizukuBridge.hasPermission() && to.isNotBlank() && body.isNotBlank()) {
-            cb.onConfirmRequired("Gmail-এ '$to' তে Send চাপব?") { CoroutineScope(Dispatchers.IO).launch { ShizukuUiHelper.tapByText(ctx, listOf("Send", "পাঠান"), 1400L) } }
+        val perm = com.humayra.goddess.security.ToolPermissionStore.get(ctx, "send_email")
+        if (perm == com.humayra.goddess.security.ToolPerm.DENY) return "🛡️ send_email is DENY"
+        val exec: () -> Unit = {
+            WebResearchAndComms.sendEmail(ctx, to, sub, body)
+            if (to.isNotBlank() && body.isNotBlank()) CoroutineScope(Dispatchers.IO).launch {
+                delay(2200L); val acc = HumayraAccessibilityService.instance
+                if (acc != null && com.humayra.goddess.storage.AppConfig(ctx).accessibilityOptIn) acc.waitAndTapAny(listOf("Send", "পাঠান"), 3500L)
+                else if (ShizukuBridge.hasPermission()) ShizukuUiHelper.tapByText(ctx, listOf("Send", "পাঠান"), 400L)
+            }
         }
-        return msg
+        if (perm == com.humayra.goddess.security.ToolPerm.AUTO) { exec(); return "✉️ Sending email to $to" }
+        cb.onConfirmRequired("Send email to ${to.ifBlank { "?" }}?\nSub: ${sub.take(30)}") { exec() }
+        return "⏳ Confirm email send"
     }
 }

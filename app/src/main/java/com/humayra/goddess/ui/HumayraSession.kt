@@ -108,11 +108,11 @@ class HumayraSession(
                     buf += d; val now = SystemClock.uptimeMillis()
                     if (now - tick > 70L || d.contains("\n")) { tick = now; act.runOnUiThread { ui = ui.copy(caption = buf) } }
                 }
-                val p = ActionParser.parse(raw); val cap = p.spokenText.replace("**", "").ifBlank { if (p.actions.isNotEmpty()) "হয়ে গেছে!" else "আবার বলো?" }
+                val p = ActionParser.parse(raw); val cap = p.spokenText.replace(Regex("<status[^>]*>.*?</status>|<status[^>]*/>"), "").replace("**", "").trim().ifBlank { if (p.actions.isNotEmpty()) "হয়ে গেছে!" else "আবার বলো?" }
                 mem.appendHistory("assistant", cap); syncUi(); ui = ui.copy(status = "Step ${step + 1} • $eng", caption = cap); speak(p.voiceText)
                 val logs = if (p.actions.isNotEmpty()) ActionExecutor.executeAll(act, p.actions, cbs()) else emptyList()
                 if (logs.isNotEmpty()) ui = ui.copy(logs = logs.joinToString(" | "))
-                if (!p.needsContinue || logs.isEmpty() || step == 5) break
+                val endTag = raw.contains("<status", true) && (raw.contains("complete", true) || raw.contains("wait_for_user_need", true)); if (endTag || (!p.needsContinue && logs.isEmpty()) || step == 5) break
                 delay(650); cur = "Tool results: ${logs.joinToString(" | ")}. Continue or give verified summary."
             }
         }

@@ -111,10 +111,24 @@ fun SettingsPrivacyPage(ctx: Context, cfg: AppConfig, cb: SettingsCallbacks, onS
             SToggle("VPN Drop Alert", null, vpnAlert) { vpnAlert = it; cfg.vpnDropAlert = it; onSaved() }
             SBtn("Open CyberShield Vault (.hvault / Lock / APK)", true) { cb.onOpenShield() }
         }
+        ToolPermCard(ctx)
         SCard("PRIVATE LOCAL MEMORY CONTROL", memInfo) {
             SBtn("Clear Chat History Only") { mem.clearHistory(); memInfo = memStr() }
             SBtn("Clear Approved Memories Only") { mem.replaceAllMemories(emptyList()); memInfo = memStr() }
             SBtn("Wipe All Local Memory", danger = true) { confirmWipe = true }
+        }
+    }
+}
+@Composable
+fun ToolPermCard(ctx: Context) {
+    var tk by remember { mutableIntStateOf(0) }
+    SCard("TOOL PERMISSIONS (AUTO / ASK / DENY)", "Tap any tool to cycle policy") {
+        if (tk >= 0) com.humayra.goddess.security.ToolPermissionStore.listTools().forEach { t ->
+            val c = com.humayra.goddess.security.ToolPermissionStore.get(ctx, t)
+            SBtn("$t -> ${c.name}", c == com.humayra.goddess.security.ToolPerm.AUTO, c == com.humayra.goddess.security.ToolPerm.DENY) {
+                val nx = when (c) { com.humayra.goddess.security.ToolPerm.ASK -> com.humayra.goddess.security.ToolPerm.AUTO; com.humayra.goddess.security.ToolPerm.AUTO -> com.humayra.goddess.security.ToolPerm.DENY; else -> com.humayra.goddess.security.ToolPerm.ASK }
+                com.humayra.goddess.security.ToolPermissionStore.set(ctx, t, nx); tk++
+            }
         }
     }
 }

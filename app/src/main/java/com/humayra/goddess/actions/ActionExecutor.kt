@@ -15,7 +15,7 @@ import androidx.work.*
 import com.humayra.goddess.service.HumayraAccessibilityService
 import com.humayra.goddess.shizuku.ShizukuBridge
 import com.humayra.goddess.storage.*
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.io.File
 import java.net.URLEncoder
@@ -34,7 +34,7 @@ object ActionExecutor {
     private var torchOn = false
 
     suspend fun executeAll(ctx: Context, actions: List<JSONObject>, cb: ActionCallbacks): List<String> =
-        actions.map { a -> runOne(ctx, a, cb).also { delay(300) } }
+        if (actions.size > 1 && actions.all { it.optString("type") in setOf("web_research", "http_fetch", "shizuku_read_screen", "mcp_call") }) coroutineScope { actions.map { a -> async { runOne(ctx, a, cb) } }.awaitAll() } else actions.map { a -> runOne(ctx, a, cb).also { delay(220) } }
 
     private fun findPackage(ctx: Context, query: String): String? { FuzzyMatch.bestPackage(ctx, query)?.let { return it };
         val q = query.trim().lowercase()
@@ -51,7 +51,7 @@ object ActionExecutor {
         val i = ctx.packageManager.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return "❌ খোলা যায়নি: $pkg"
         val pre = DeviceSettingsRedirect.applyPresetOnLaunch(ctx, pkg); ctx.startActivity(i); return "✅ Opened $name$pre"
     }
-    private suspend fun runOne(ctx: Context, a: JSONObject, cb: ActionCallbacks): String = when (a.optString("type")) {
+    private suspend fun runOne(ctx: Context, a: JSONObject, cb: ActionCallbacks): String { val tp = a.optString("type"); if (com.humayra.goddess.security.ToolPermissionStore.get(ctx, tp) == com.humayra.goddess.security.ToolPerm.DENY) return "🛡️ Blocked: $tp"; return when (tp) {
         "open_app" -> openApp(ctx, a.optString("app"))
         "vpn_toggle" -> {
             val app = a.optString("app").ifBlank { listOf("proton", "warp", "vpn", "windscribe", "psiphon").firstOrNull { findPackage(ctx, it) != null } ?: "proton vpn" }
@@ -127,6 +127,9 @@ object ActionExecutor {
         "shizuku_scroll" -> com.humayra.goddess.shizuku.ShizukuUiHelper.scroll(ctx, a.optString("direction", "down"))
         "http_fetch" -> JarvisAgentTools.httpFetch(a.optString("url"), a.optString("method", "GET"), a.optString("body"))
         "manage_app" -> JarvisAgentTools.manageApp(ctx, a.optString("app"), a.optString("op", "info"), cb)
+        "file_op" -> UniversalFileAndMcpTools.fileOp(ctx, a.optString("op", "list"), a.optString("path"), a.optString("content"), a.optString("target"), cb)
+        "android_intent" -> UniversalFileAndMcpTools.androidIntent(ctx, a.optString("action"), a.optString("uri"), a.optString("mime_type"), a.optString("pkg"), a.optString("extra_text"), a.optString("extra_subject"))
+        "mcp_call" -> UniversalFileAndMcpTools.mcpCall(a.optString("url"), a.optString("method", "tools/call"), a.optString("name"), a.optString("args_json", "{}"))
         "send_sms" -> WebResearchAndComms.sendSms(ctx, a.optString("to"), a.optString("body"))
         "web_research" -> WebResearchAndComms.researchOnline(a.optString("query"))
         "wait_ms" -> { delay(a.optLong("ms", 700L).coerceIn(100L, 5000L)); "✅ Waited" }
@@ -138,6 +141,7 @@ object ActionExecutor {
             ctx.startActivity(i); "✅ Opened $act"
         }.getOrElse { "❌ Intent err: ${it.message}" }
         else -> "⚠️ Unknown tool: ${a.optString("type")}"
+    }
     }
     private fun saveAndPreviewSite(ctx: Context, name: String, html: String, cb: ActionCallbacks): String {
         val safe = name.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "page" }

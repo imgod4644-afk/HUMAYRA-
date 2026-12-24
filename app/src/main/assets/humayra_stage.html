@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%;touch-action:none}</style>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}canvas{display:block;width:100%;height:100%;touch-action:none}</style>
 </head><body>
 <script src="js/three.min.js"></script><script src="js/GLTFLoader.js"></script>
 <script src="js/OrbitControls.js"></script><script src="js/three-vrm.min.js"></script>
 <script>
 let accentHex='#60A5FA',pose='stand',portrait=false,speaking=false,hasWp=false,loadToken=0,dragging=false,springBack=false,snapTimer=null;
 const scene=new THREE.Scene(); scene.background=new THREE.Color('#000000');
-const camera=new THREE.PerspectiveCamera(32,innerWidth/innerHeight,0.05,50);
+const camera=new THREE.PerspectiveCamera(32,(innerWidth||360)/(innerHeight||640),0.05,50);
 camera.position.set(0,1.15,2.75);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -62,10 +62,10 @@ window.loadModel=function(url){
 function vb(n){try{return vrm&&vrm.humanoid?vrm.humanoid.getNormalizedBoneNode(n):null;}catch(e){return null;}}
 window.setPose=function(p){if(p==='portrait'){portrait=!portrait;springBack=true;if(portrait){camGoal.set(0,1.48,0.9);tgtGoal.set(0,1.45,0);}else{camGoal.set(0,1.15,2.75);tgtGoal.set(0,0.92,0);}}else{pose=p;}};
 window.setTheme=function(bg,acc){if(!hasWp)scene.background=new THREE.Color(bg);rim.color.set(acc);pad.material.color.set(acc);glowMat.color.set(acc);};
-window.setWallpaper=function(on){hasWp=!!on;scene.background=hasWp?null:new THREE.Color('#000000');renderer.setClearColor(0x000000,hasWp?0:1);};
+window.setWallpaper=function(on){hasWp=!!on;scene.background=hasWp?null:new THREE.Color("#040714");renderer.setClearColor(0x040714,hasWp?0:1);};
 window.setSpeaking=function(s){speaking=!!s;};
 window.resetFallback=function(){++loadToken;clearCustom();fbRoot.visible=true;};
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+new ResizeObserver(()=>{const w=innerWidth,h=innerHeight;if(w>0&&h>0){camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}}).observe(document.body);addEventListener("resize",()=>{camera.aspect=(innerWidth||360)/(innerHeight||640);camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 const clock=new THREE.Clock();
 (function tick(){
   requestAnimationFrame(tick);

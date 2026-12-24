@@ -57,7 +57,7 @@ fun PortraitMainScreen(
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { c -> WebView(c).apply { webStage = StageController(c, this).also { it.init() } } },
-                update = { wv -> wv.visibility = if (tab == 0 && st.useWebVrm) android.view.View.VISIBLE else android.view.View.GONE; webStage?.setSpeaking(ui.status.startsWith("Speaking")) }
+                update = { wv -> wv.visibility = if (tab == 0 && st.useWebVrm) android.view.View.VISIBLE else android.view.View.GONE; if (tab == 0 && st.useWebVrm) webStage?.onVisible(); webStage?.setSpeaking(ui.status.startsWith("Speaking")) }
             )
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 CyberPanel(Modifier.fillMaxWidth(), cut = 12.dp) {

@@ -11,7 +11,7 @@ object WebResearchAndComms {
     private val http = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).build()
     fun sendEmail(ctx: Context, to: String = "", sub: String = "", body: String = ""): String {
         val u = "mailto:${Uri.encode(to.trim())}?subject=${Uri.encode(sub)}&body=${Uri.encode(body)}"
-        val i = Intent(Intent.ACTION_SENDTO, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val i = Intent(Intent.ACTION_SENDTO, Uri.parse(u)).apply { if (to.isNotBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(to.trim())); if (sub.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, sub); if (body.isNotBlank()) putExtra(Intent.EXTRA_TEXT, body); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         if (runCatching { ctx.startActivity(i) }.isSuccess) return "✉️ Email composer opened${if (to.isNotBlank()) " ($to)" else ""}"
         val fb = Intent(Intent.ACTION_SEND).apply {
             type = "message/rfc822"; if (to.isNotBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(to.trim()))

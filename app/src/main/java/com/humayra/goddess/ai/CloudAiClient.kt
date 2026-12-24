@@ -103,7 +103,7 @@ object CloudAiClient {
                     if (ch.isNotEmpty()) { sb.append(ch); if (!inTag && !sb.contains("[[")) onDelta(ch) else inTag = true }
                 }
             }
-            return sb.toString().trim().ifEmpty { error("Empty stream from ${t.model}") }
+            val st = sb.toString().trim(); if (st.isNotEmpty()) return st; val b2 = body.put("stream", false).toString().toRequestBody("application/json".toMediaType()); return http.newCall(req.newBuilder().post(b2).build()).execute().use { r2 -> val m2 = JSONObject(r2.body?.string().orEmpty()).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message"); val o = m2?.optString("content").orEmpty().ifBlank { m2?.optString("reasoning").orEmpty() }.trim(); if (o.isNotEmpty()) { onDelta(o); o } else error("Empty ${t.model} HTTP ${r2.code}") }
         }
     }
     private fun callGemini(cfg: AppConfig, t: ApiTarget, sys: String, hist: List<ChatEntry>, userText: String, img: ByteArray?, onDelta: (String) -> Unit): String {
