@@ -13,15 +13,20 @@ import android.provider.Settings
 
 object DeviceTools {
 
-    fun torch(ctx: Context, on: Boolean): String = runCatching {
-        val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        val id = cm.cameraIdList.firstOrNull {
-            cm.getCameraCharacteristics(it)
-                .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-        } ?: return "❌ ফ্ল্যাশ নেই"
-        cm.setTorchMode(id, on)
-        if (on) "🔆 টর্চ জ্বালালাম" else "🌑 টর্চ নেভালাম"
-    }.getOrElse { "❌ টর্চ: ${it.message}" }
+    fun torch(ctx: Context, on: Boolean): String {
+        return runCatching {
+            val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val id = cm.cameraIdList.firstOrNull {
+                cm.getCameraCharacteristics(it)
+                    .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+            if (id == null) "❌ ফ্ল্যাশ নেই" else {
+                cm.setTorchMode(id, on)
+                if (on) "🔆 টর্চ জ্বালালাম" else "🌑 টর্চ নেভালাম"
+            }
+        }.getOrElse { "❌ টর্চ: ${it.message}" }
+    }
+    }
 
     fun volume(ctx: Context, pct: Int): String {
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
