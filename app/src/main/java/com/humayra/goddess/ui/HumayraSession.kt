@@ -7,6 +7,7 @@ import android.media.AudioAttributes
 import android.os.*
 import android.speech.*
 import android.speech.tts.*
+import com.humayra.goddess.core.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.*
 import androidx.core.content.ContextCompat
@@ -95,6 +96,15 @@ class HumayraSession(
         if (!cfg.masterEnabled) { ui = ui.copy(status = "Standby", caption = "Master Switch OFF আছে।"); return }
         ui = ui.copy(status = "Thinking...", caption = "...", logs = ""); mem.appendHistory("user", text); job?.cancel()
         job = act.lifecycleScope.launch {
+            FastPath.match(act, text)?.let { fp ->
+                val t0 = SystemClock.uptimeMillis()
+                val out = ToolBus.run(act, fp, cfg).joinToString(" • ")
+                val ms = SystemClock.uptimeMillis() - t0
+                Latency.lastFastMs = ms
+                mem.appendHistory("assistant", out); syncUi()
+                ui = ui.copy(status = "⚡ ${ms}ms", caption = out, logs = out)
+                speak(out); return@launch
+            }
             val q = if (img == null) withContext(Dispatchers.Default) { DirectCommandRouter.matchQuick(act, text) } else emptyList()
             if (q.isNotEmpty()) {
                 val logs = ActionExecutor.executeAll(act, q, cbs())
