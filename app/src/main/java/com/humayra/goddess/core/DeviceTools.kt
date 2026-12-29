@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Environment
 import android.os.StatFs
@@ -14,7 +15,7 @@ import android.provider.Settings
 
 object DeviceTools {
 
-    private var cache: Map<String, String>? = null
+    private var cache: List<Triple<String, String, String>>? = null
 
     private val appAlias = mapOf(
         "ইউটিউব" to "youtube", "টেলিগ্রাম" to "telegram", "হোয়াটসঅ্যাপ" to "whatsapp",
@@ -24,6 +25,8 @@ object DeviceTools {
         "ক্যালকুলেটর" to "calculator", "ম্যাপস" to "maps", "স্পটিফাই" to "spotify",
         "প্লে স্টোর" to "playstore", "নোট" to "notes", "ক্লক" to "clock"
     )
+
+    private val searchRx = Regex("(?i)(সার্চ|search|খুঁজে|খোঁজো|দেখাও)")
 
     fun torch(ctx: Context, on: Boolean): String {
         return runCatching {
@@ -101,32 +104,51 @@ object DeviceTools {
         return dp[b.length]
     }
 
-    private fun index(ctx: Context): Map<String, String> {
+    private fun index(ctx: Context): List<Triple<String, String, String>> {
         cache?.let { if (it.isNotEmpty()) return it }
         val pm = ctx.packageManager
-        val m = HashMap<String, String>()
+        val out = ArrayList<Triple<String, String, String>>()
         runCatching {
             pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-                .forEach { ri -> m[normName(ri.loadLabel(pm).toString())] = ri.activityInfo.packageName }
+                .forEach { ri ->
+                    val raw = ri.loadLabel(pm).toString()
+                    out.add(Triple(normName(raw), raw.lowercase().trim(), ri.activityInfo.packageName))
+                }
         }
-        cache = m
-        return m
+        cache = out
+        return out
     }
 
     fun openApp(ctx: Context, name: String): String {
-        val q = normName(name)
+        val parts = name.split(searchRx)
+        val appPart = parts[0].trim()
+        val qPart = if (parts.size > 1) parts[1].trim() else ""
+        val q = normName(appPart)
         if (q.isEmpty()) return "❌ নাম বুঝিনি: $name"
-        val idx = index(ctx)
-        val pkg = idx[q]
-            ?: idx.entries.firstOrNull { it.key.contains(q) || q.contains(it.key) }?.value
-            ?: idx.entries.minByOrNull { dist(it.key, q) }?.takeIf { dist(it.key, q) <= 2 }?.value
-        if (pkg == null) { cache = null; return "❌ $name নামে অ্যাপ নেই" }
+        val idx = index(ctx).filter { it.first.isNotEmpty() }
+        if (idx.isEmpty()) { cache = null; return "❌ অ্যাপ-তালিকা পড়া গেল না" }
+        val qRaw = appPart.lowercase().trim()
+        val hit = idx.firstOrNull { it.first == q }
+            ?: idx.firstOrNull { it.second == qRaw }
+            ?: idx.filter { it.first.contains(q) }.minByOrNull { it.first.length }
+            ?: idx.filter { q.contains(it.first) }.maxByOrNull { it.first.length }
+            ?: idx.minByOrNull { dist(it.first, q) }?.takeIf { dist(it.first, q) <= 2 }
+        if (hit == null) { cache = null; return "❌ $name নামে অ্যাপ নেই" }
+        val pkg = hit.third
         val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return "❌ খোলা যায় না"
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ctx.startActivity(i)
         val lbl = runCatching {
             ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
         }.getOrDefault(pkg)
+        if (qPart.isNotBlank()) {
+            val url = if (pkg.contains("youtube")) "https://www.youtube.com/results?search_query=" + Uri.encode(qPart)
+                      else "https://www.google.com/search?q=" + Uri.encode(qPart)
+            runCatching {
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return "📱 $lbl • 🔎 $qPart"
+        }
         return "📱 খুললাম: $lbl"
     }
 }

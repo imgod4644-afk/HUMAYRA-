@@ -11,3 +11,4 @@ local.properties
 node_modules/
 app/src/main/assets/js/*.js
 *.gguf
+*.jks

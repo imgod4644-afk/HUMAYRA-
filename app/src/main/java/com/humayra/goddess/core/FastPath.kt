@@ -26,6 +26,9 @@ object FastPath {
 
     private val numLex: Map<String, Int> = rawNum.associate { BengaliRomanizer.fold(it.first) to it.second }
 
+    private val offRx = Regex("(off|বন্ধ|অফ|নেভা|নিভা|নিভাও)")
+    private val onRx = Regex("(on|চালু|জ্বালা|জ্বালাও|চালাও)")
+
     private fun norm(raw: String): String {
         var s = raw.lowercase().trim()
         for (i in 0..9) s = s.replace(bnDigits[i], enDigits[i])
@@ -34,7 +37,7 @@ object FastPath {
 
     private fun num(t: String): Int? {
         Regex("(\\d{1,3})").find(t)?.let { return it.groupValues[1].toIntOrNull() }
-        val f = BengaliRomanizer.fold(t)
+        BengaliNum.parse(t)?.let { return it }; val f = BengaliRomanizer.fold(t)
         numLex[f]?.let { return it }
         for ((w, v) in numLex) if (w.length >= 3 && f.contains(w)) return v
         return null
@@ -44,20 +47,29 @@ object FastPath {
         .replace(Regex("(?i)(একটা|একটি|ছবি|ইমেজ|তৈরি|বানা|বানাও|বানিয়ে|আঁক|আঁকো|generate|image|draw|make|কর|দাও|please|একটু)"), " ")
         .replace(Regex("\\s+"), " ").trim()
 
+    private fun applyLast(on: Boolean): List<ToolCall>? {
+        return when (lastTool) {
+            "torch" -> listOf(ToolCall("torch", mapOf("on" to if (on) "1" else "0"), Risk.REVERSIBLE))
+            "volume" -> listOf(ToolCall("volume", mapOf("delta" to if (on) "15" else "-15"), Risk.REVERSIBLE))
+            "brightness" -> listOf(ToolCall("brightness", mapOf("pct" to if (on) "85" else "25"), Risk.REVERSIBLE))
+            else -> null
+        }
+    }
+
     fun match(ctx: Context, raw: String): List<ToolCall>? {
         val t = norm(raw)
         if (t.length > 70 || t.isEmpty()) return null
 
         if (Regex("টর্চ|ফ্ল্যাশ|torch|flash").containsMatchIn(t)) {
-            val off = Regex("নেভা|নিভা|বন্ধ|অফ|off").containsMatchIn(t)
+            val off = offRx.containsMatchIn(t)
             lastTool = "torch"
             return listOf(ToolCall("torch", mapOf("on" to if (off) "0" else "1"), Risk.REVERSIBLE))
         }
         if (Regex("ভলিউম|volume|সাউন্ড|sound").containsMatchIn(t)) {
             num(t)?.let { return listOf(ToolCall("volume", mapOf("pct" to "$it"), Risk.REVERSIBLE)) }
-            val d = if (Regex("কমা|কমাও|কমিয়ে|down|লো").containsMatchIn(t)) "-15" else "15"
+            val off = Regex("কমা|কমাও|কমিয়ে|down|লো").containsMatchIn(t)
             lastTool = "volume"
-            return listOf(ToolCall("volume", mapOf("delta" to d), Risk.REVERSIBLE))
+            return listOf(ToolCall("volume", mapOf("delta" to if (off) "-15" else "15"), Risk.REVERSIBLE))
         }
         if (Regex("উজ্জ্বল|ব্রাইটনেস|brightness").containsMatchIn(t)) {
             val p = num(t) ?: 60
@@ -73,12 +85,14 @@ object FastPath {
                 return listOf(ToolCall("image", mapOf("prompt" to p), Risk.REVERSIBLE))
             }
         }
-        Regex("^(?:খোল|ওপেন|open|চালু কর|লঞ্চ|launch)\\s+(.{2,30})$").find(t)?.let {
+        Regex("^(?:খোল|ওপেন|open|চালু কর|লঞ্চ|launch)\\s+(.{2,60})$").find(t)?.let {
             lastTool = "open_app"
             return listOf(ToolCall("open_app", mapOf("name" to it.groupValues[1].trim()), Risk.REVERSIBLE))
         }
-        if (t.length <= 14 && Regex("^(?:turn\\s*)?(off|বন্ধ|অফ)$").containsMatchIn(t)) {
-            if (lastTool == "torch") return listOf(ToolCall("torch", mapOf("on" to "0"), Risk.REVERSIBLE))
+        if (t.length <= 24) {
+            val off = offRx.containsMatchIn(t)
+            val on = onRx.containsMatchIn(t)
+            if (off || on) applyLast(on && !off)?.let { return it }
         }
         return null
     }
