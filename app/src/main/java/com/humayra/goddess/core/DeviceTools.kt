@@ -14,6 +14,17 @@ import android.provider.Settings
 
 object DeviceTools {
 
+    private var cache: Map<String, String>? = null
+
+    private val appAlias = mapOf(
+        "ইউটিউব" to "youtube", "টেলিগ্রাম" to "telegram", "হোয়াটসঅ্যাপ" to "whatsapp",
+        "ফেসবুক" to "facebook", "ইনস্টাগ্রাম" to "instagram", "ক্রোম" to "chrome",
+        "জিমেইল" to "gmail", "ক্যামেরা" to "camera", "গ্যালারি" to "gallery",
+        "সেটিংস" to "settings", "মেসেজ" to "messages", "ফোন" to "phone",
+        "ক্যালকুলেটর" to "calculator", "ম্যাপস" to "maps", "স্পটিফাই" to "spotify",
+        "প্লে স্টোর" to "playstore", "নোট" to "notes", "ক্লক" to "clock"
+    )
+
     fun torch(ctx: Context, on: Boolean): String {
         return runCatching {
             val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -70,16 +81,52 @@ object DeviceTools {
         return "💾 খালি ${s.availableBytes / 1073741824L}GB / ${s.totalBytes / 1073741824L}GB"
     }
 
-    fun openApp(ctx: Context, name: String): String {
+    private fun normName(s: String): String {
+        var x = s.lowercase().trim()
+        appAlias.forEach { (k, v) -> if (x.contains(k)) x = x.replace(k, v) }
+        return BengaliRomanizer.fold(x)
+    }
+
+    private fun dist(a: String, b: String): Int {
+        val dp = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            var prev = dp[0]
+            dp[0] = i
+            for (j in 1..b.length) {
+                val tmp = dp[j]
+                dp[j] = minOf(dp[j] + 1, dp[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1)
+                prev = tmp
+            }
+        }
+        return dp[b.length]
+    }
+
+    private fun index(ctx: Context): Map<String, String> {
+        cache?.let { if (it.isNotEmpty()) return it }
         val pm = ctx.packageManager
-        val q = name.lowercase().trim()
-        val hits = pm.getInstalledApplications(0)
-            .filter { pm.getApplicationLabel(it).toString().lowercase().contains(q) }
-        if (hits.isEmpty()) return "❌ '$name' নামে অ্যাপ নেই"
-        val best = hits.minByOrNull { pm.getApplicationLabel(it).toString().length }!!
-        val i = pm.getLaunchIntentForPackage(best.packageName) ?: return "❌ খোলা যায় না"
+        val m = HashMap<String, String>()
+        runCatching {
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .forEach { ri -> m[normName(ri.loadLabel(pm).toString())] = ri.activityInfo.packageName }
+        }
+        cache = m
+        return m
+    }
+
+    fun openApp(ctx: Context, name: String): String {
+        val q = normName(name)
+        if (q.isEmpty()) return "❌ নাম বুঝিনি: $name"
+        val idx = index(ctx)
+        val pkg = idx[q]
+            ?: idx.entries.firstOrNull { it.key.contains(q) || q.contains(it.key) }?.value
+            ?: idx.entries.minByOrNull { dist(it.key, q) }?.takeIf { dist(it.key, q) <= 2 }?.value
+        if (pkg == null) { cache = null; return "❌ $name নামে অ্যাপ নেই" }
+        val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return "❌ খোলা যায় না"
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ctx.startActivity(i)
-        return "📱 ${pm.getApplicationLabel(best)} খুললাম"
+        val lbl = runCatching {
+            ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
+        }.getOrDefault(pkg)
+        return "📱 খুললাম: $lbl"
     }
 }

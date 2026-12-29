@@ -102,7 +102,7 @@ class HumayraSession(
                 val ms = SystemClock.uptimeMillis() - t0
                 Latency.lastFastMs = ms
                 mem.appendHistory("assistant", out); syncUi()
-                ui = ui.copy(status = "⚡ ${ms}ms", caption = out, logs = out)
+                ui = ui.copy(status = "⚡ ${ms}ms", caption = out, logs = "")
                 speak(out); return@launch
             }
             val q = if (img == null) withContext(Dispatchers.Default) { DirectCommandRouter.matchQuick(act, text) } else emptyList()

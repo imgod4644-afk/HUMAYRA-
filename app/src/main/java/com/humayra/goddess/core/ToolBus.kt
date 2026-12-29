@@ -16,11 +16,12 @@ object ToolBus {
         withContext(Dispatchers.Default) {
             plan.map { c ->
                 async {
-                    if (c.risk.needsConfirm) return@async "⚠️ ${c.name}: কনফার্ম দরকার"
+                    if (c.risk.needsConfirm) return@async "⚠️ " + c.name + ": কনফার্ম দরকার"
                     val (r, ms) = Latency.time { exec(ctx, c) }
-                    runCatching { (log ?: AuditLog(ctx).also { log = it })
-                        .write(c.name, c.args.toString(), c.risk, true, r) }
-                    "$r (${ms}ms)"
+                    runCatching {
+                        (log ?: AuditLog(ctx).also { log = it }).write(c.name, c.args.toString(), c.risk, true, r)
+                    }
+                    r + " (" + ms + "ms)"
                 }
             }.awaitAll()
         }
@@ -28,14 +29,13 @@ object ToolBus {
     private fun exec(ctx: Context, c: ToolCall): String = runCatching {
         when (c.name) {
             "torch" -> DeviceTools.torch(ctx, c.args["on"] == "1")
-            "volume" -> c.args["pct"]?.let { DeviceTools.volume(ctx, it.toInt()) }
-                ?: DeviceTools.volumeDelta(ctx, c.args["delta"]?.toInt() ?: 15)
-            "brightness" -> c.args["pct"]?.let { DeviceTools.brightness(ctx, it.toInt()) }
-                ?: DeviceTools.brightness(ctx, 60)
+            "volume" -> c.args["pct"]?.let { DeviceTools.volume(ctx, it.toInt()) } ?: DeviceTools.volumeDelta(ctx, c.args["delta"]?.toInt() ?: 15)
+            "brightness" -> c.args["pct"]?.let { DeviceTools.brightness(ctx, it.toInt()) } ?: DeviceTools.brightness(ctx, 60)
             "battery" -> DeviceTools.battery(ctx)
             "storage" -> DeviceTools.storage()
             "open_app" -> DeviceTools.openApp(ctx, c.args["name"].orEmpty())
-            else -> "❓ অজানা টুল ${c.name}"
+            "image" -> MediaTools.image(ctx, c.args["prompt"].orEmpty())
+            else -> "❓ অজানা টুল " + c.name
         }
-    }.getOrElse { "❌ ${c.name}: ${it.message}" }
+    }.getOrElse { "❌ " + c.name + ": " + it.message }
 }
