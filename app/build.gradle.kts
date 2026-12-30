@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -10,9 +12,27 @@ android {
         applicationId = "com.humayra.goddess"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
+        versionCode = (System.getenv("HUMAYRA_VERSION_CODE")?.toIntOrNull() ?: 3)
         versionName = "3.0.0"
         ndk { abiFilters += "arm64-v8a" }
+    }
+    signingConfigs {
+        create("release") {
+            val ks = System.getenv("HUMAYRA_KEYSTORE")
+            if (ks != null && File(ks).exists()) {
+                storeFile = File(ks)
+                storePassword = System.getenv("HUMAYRA_STORE_PASS")
+                keyAlias = System.getenv("HUMAYRA_KEY_ALIAS")
+                keyPassword = System.getenv("HUMAYRA_KEY_PASS")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = if (System.getenv("HUMAYRA_KEYSTORE") != null)
+                signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+        }
     }
     buildFeatures { aidl = true; compose = true }
     compileOptions {
