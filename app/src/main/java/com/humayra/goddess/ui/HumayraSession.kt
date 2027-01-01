@@ -106,6 +106,18 @@ class HumayraSession(
         if (!cfg.masterEnabled) { ui = ui.copy(status = "Standby", caption = "Master Switch OFF আছে।"); return }
         ui = ui.copy(status = "Thinking...", caption = "...", logs = ""); mem.appendHistory("user", text); job?.cancel()
         job = act.lifecycleScope.launch {
+            Router.route(text)?.let { rt ->
+                if (rt.question != null) { mem.appendHistory("assistant", rt.question!!); ui = ui.copy(status = "প্রশ্ন", caption = rt.question); speak(rt.question!!); return@launch }
+                val t0 = SystemClock.uptimeMillis()
+                val out = ToolBus.run(act, rt.calls, cfg)
+                val bad = out.filter { it.startsWith("❌") || it.startsWith("⚠️") }
+                val okc = out.count { it.startsWith("✅") }
+                val ms = SystemClock.uptimeMillis() - t0
+                Latency.lastFastMs = ms
+                val cap = if (bad.isEmpty()) out.joinToString(" • ") else (if (okc > 0) "✅ $okc · ⚠️ ${bad.size}\n" else "") + bad.joinToString("\n")
+                mem.appendHistory("assistant", cap); syncUi(); ui = ui.copy(status = "⚡ ${ms}ms", caption = cap)
+                speak(cap); return@launch
+            }
             FastPath.match(act, text)?.let { fp ->
                 val t0 = SystemClock.uptimeMillis()
                 val out = ToolBus.run(act, fp, cfg).joinToString(" • ")
