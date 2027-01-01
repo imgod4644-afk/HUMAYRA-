@@ -42,7 +42,7 @@ object ToolBus {
 
     private fun notesFile(ctx: Context) = File(ctx.filesDir, "notes.txt")
 
-    private fun exec(ctx: Context, c: ToolCall): String = runCatching {
+    private suspend fun exec(ctx: Context, c: ToolCall): String = runCatching {
         when (c.name) {
             "torch" -> DeviceTools.torch(ctx, c.args["on"] == "1")
             "volume" -> c.args["pct"]?.let { DeviceTools.volume(ctx, it.toInt()) } ?: DeviceTools.volumeDelta(ctx, c.args["delta"]?.toInt() ?: 15)
