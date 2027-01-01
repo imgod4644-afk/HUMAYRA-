@@ -34,7 +34,7 @@ object CloudAiClient {
                 }
             }
         }
-        return listOf("google/gemini-2.0-flash-exp:free", "google/gemma-3-27b-it:free", "meta-llama/llama-3.3-70b-instruct:free", "mistralai/mistral-small-3.1-24b-instruct:free", "openrouter/free")
+        return listOf("openrouter/free", "meta-llama/llama-3.3-70b-instruct:free")
     }
     fun availableTargets(cfg: AppConfig): List<ApiTarget> {
         val raw = listOf(
@@ -47,7 +47,7 @@ object CloudAiClient {
         }
         val pri = cfg.cloudProvider.uppercase()
         val base = (raw.filter { it.prov == pri } + raw.filter { it.prov != pri }).distinctBy { "${it.prov}:${it.key.take(8)}" }
-        val out = mutableListOf<ApiTarget>(); base.forEach { b -> when (b.prov) { "OPENROUTER" -> (listOf(b.model) + fastOpenRouterFallbacks()).filter { it.isNotBlank() }.distinct().take(4).forEach { out.add(b.copy(model = it)) }; "GEMINI" -> listOf(b.model, "gemini-2.5-flash", "gemini-2.0-flash").filter { it.isNotBlank() }.distinct().forEach { out.add(b.copy(model = it)) }; else -> out.add(b) } }; return out; if (false) return base
+        val out = mutableListOf<ApiTarget>(); base.forEach { b -> when (b.prov) { "OPENROUTER" -> (listOf(b.model) + fastOpenRouterFallbacks()).filter { it.isNotBlank() }.distinct().take(4).forEach { out.add(b.copy(model = it)) }; "GEMINI" -> listOf(b.model, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash").filter { it.isNotBlank() }.distinct().forEach { out.add(b.copy(model = it)) }; else -> out.add(b) } }; return out; if (false) return base
         val b = base[0]
         return when (b.prov) {
             "OPENROUTER" -> (listOf(b.model) + fastOpenRouterFallbacks()).filter { it.isNotBlank() }.distinct().take(5).map { b.copy(model = it) }
@@ -73,9 +73,9 @@ object CloudAiClient {
                 for (t in ready) {
                     val r = runCatching { callTarget(cfg, t, sys, hist, userText, img, onDelta) }
                     if (r.isSuccess) { SelfGuardian.markOk(t.prov + ":" + t.model); return@runCatching r.getOrThrow() to t.prov }
-                    SelfGuardian.markFail(t.prov + ":" + t.model); errs.add("${t.model}: ${r.exceptionOrNull()?.message?.take(60)}")
+                    SelfGuardian.markFail(t.prov + ":" + t.model); errs.add("${t.model.take(22)}: ${r.exceptionOrNull()?.message?.take(38)}")
                 }
-                error(errs.joinToString(" | "))
+                error(errs.take(3).joinToString(" | "))
             }
         }
     private fun callTarget(cfg: AppConfig, t: ApiTarget, sys: String, hist: List<ChatEntry>, userText: String, img: ByteArray?, onDelta: (String) -> Unit): String =
@@ -122,7 +122,10 @@ object CloudAiClient {
             root.put("safetySettings", s)
         }
         val req = Request.Builder().url(url).header("x-goog-api-key", t.key).post(root.toString().toRequestBody("application/json".toMediaType())).build()
-        var gErr = "Gemini Err"; val targets = if (t.key.startsWith("AQ.")) listOf(Request.Builder().url("https://aiplatform.googleapis.com/v1/publishers/google/models/$model:generateContent?key=${t.key}").post(root.toString().toRequestBody("application/json".toMediaType())).build()) else listOf(req); val resPair = targets
+        var gErr = "Gemini Err"
+        val vertex = Request.Builder().url("https://aiplatform.googleapis.com/v1/publishers/google/models/$model:generateContent?key=${t.key}").post(root.toString().toRequestBody("application/json".toMediaType())).build()
+        val targets = if (t.key.startsWith("AQ.")) listOf(req, vertex) else listOf(req)
+        val resPair = targets
             .firstNotNullOfOrNull { r -> http.newCall(r).execute().use { res -> val b = res.body?.string().orEmpty(); if (res.isSuccessful) b else { gErr = if (res.code == 403) "Gemini 403: Use AIza key" else "Gemini ${res.code}: ${b.take(100)}"; null } } } ?: error(gErr)
         val parts = JSONObject(resPair).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
             val txt = (0 until (parts?.length() ?: 0)).mapNotNull { i -> val p = parts?.optJSONObject(i); if (p != null && !p.isNull("text")) p.optString("text", "") else null }.joinToString("").trim()

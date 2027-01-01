@@ -70,8 +70,10 @@ class HumayraSession(
     fun startMic(orbMode: Boolean) {
         if (!cfg.masterEnabled) return
         if (ContextCompat.checkSelfPermission(act, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { onPermReq(); return }
+        if (!SpeechRecognizer.isRecognitionAvailable(act)) { ui = ui.copy(status = "STT নেই", caption = "ফোনে স্পিচ সার্ভিস নেই — Google অ্যাপ আপডেট করুন।"); return }
         runCatching { sr?.destroy(); sr = null }; ctrl.setMotion(AvatarMotion.LISTEN); var last = ""
-        sr = SpeechRecognizer.createSpeechRecognizer(act).apply {
+        val eng31 = if (Build.VERSION.SDK_INT >= 31) runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(act) }.getOrNull() else null
+        sr = (eng31 ?: SpeechRecognizer.createSpeechRecognizer(act)).apply {
             setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(p0: Bundle?) { ui = ui.copy(status = "Listening...", orbState = "Listening...") }
                 override fun onPartialResults(b: Bundle?) { b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { last = it; ui = ui.copy(orbState = it) } }
@@ -84,7 +86,15 @@ class HumayraSession(
                 override fun onError(e: Int) {
                     val p = last.trim(); last = ""; runCatching { sr?.destroy(); sr = null }; ctrl.setMotion(AvatarMotion.IDLE)
                     if (p.isNotBlank() && e in listOf(6, 7, 8)) { ui = ui.copy(orbState = "Thinking..."); sendMsg(p); return }
-                    ui = ui.copy(status = "Mic ready ($e)", orbState = "Tap Mic")
+                    if (e == 9) { onPermReq(); return }
+                    ui = ui.copy(status = "STT $e", orbState = "Thinking...")
+                    act.lifecycleScope.launch {
+                        val wav = NoiseCanceledVoiceMic.recordCleanWav(act, 6000L)
+                        val txt = if (wav != null) CloudAiClient.hearAudio(cfg, wav, "audio/wav") else null
+                        if (!txt.isNullOrBlank()) { sendMsg(txt); return@launch }
+                        ui = ui.copy(status = "Mic error $e", orbState = "Tap Mic", caption = "কথা ধরতে পারিনি ($e)। আবার চাপো।")
+                        if (orbMode && cfg.handsFreeLoop && ui.orbOpen) { delay(700); startMic(true) }
+                    }
                     if (orbMode && cfg.handsFreeLoop && cfg.masterEnabled && ui.orbOpen && e != 9) act.lifecycleScope.launch { delay(550); if (ui.orbOpen) startMic(true) }
                 }
                 override fun onBeginningOfSpeech() {} override fun onBufferReceived(p0: ByteArray?) {} override fun onEndOfSpeech() {} override fun onEvent(p0: Int, p1: Bundle?) {} override fun onRmsChanged(v: Float) {}
@@ -118,10 +128,18 @@ class HumayraSession(
                     buf += d; val now = SystemClock.uptimeMillis()
                     if (now - tick > 70L || d.contains("\n")) { tick = now; act.runOnUiThread { ui = ui.copy(caption = buf) } }
                 }
-                val p = ActionParser.parse(raw); val cap = p.spokenText.replace(Regex("<status[^>]*>.*?</status>|<status[^>]*/>"), "").replace("**", "").trim().ifBlank { if (p.actions.isNotEmpty()) "হয়ে গেছে!" else "আবার বলো?" }
-                mem.appendHistory("assistant", cap); syncUi(); ui = ui.copy(status = "Step ${step + 1} • $eng", caption = cap); speak(p.voiceText)
+                val p = ActionParser.parse(raw)
+                var cap = p.spokenText.replace(Regex("<status[^>]*>.*?</status>|<status[^>]*/>"), "").replace("**", "").trim()
+                if (p.actions.isNotEmpty()) ui = ui.copy(status = "Step ${step + 1} • কাজ চলছে", caption = cap)
                 val logs = if (p.actions.isNotEmpty()) ActionExecutor.executeAll(act, p.actions, cbs()) else emptyList()
-                if (logs.isNotEmpty()) ui = ui.copy(logs = logs.joinToString(" | "))
+                val bad = logs.filter { it.startsWith("❌") || it.startsWith("⚠️") }
+                val okc = logs.count { it.startsWith("✅") }
+                if (logs.isNotEmpty()) {
+                    ui = ui.copy(status = "Step ${step + 1} • ✅$okc ⚠️${bad.size} • $eng")
+                    if (cap.isBlank()) cap = when { bad.isEmpty() -> "✅ $okc টা কাজ হয়েছে"; okc == 0 -> bad.first(); else -> "✅ $okc হয়েছে · ⚠️ ${bad.size} আটকে গেছে" }
+                    if (bad.isNotEmpty()) cap = cap + "\n" + bad.joinToString("\n")
+                } else if (cap.isBlank()) cap = "আবার বলো?"
+                mem.appendHistory("assistant", cap); syncUi(); ui = ui.copy(caption = cap); speak(p.voiceText.ifBlank { cap })
                 val endTag = raw.contains("<status", true) && (raw.contains("complete", true) || raw.contains("wait_for_user_need", true)); if (endTag || (!p.needsContinue && logs.isEmpty()) || step == 5) break
                 delay(650); cur = "Tool results: ${logs.joinToString(" | ")}. Continue or give verified summary."
             }

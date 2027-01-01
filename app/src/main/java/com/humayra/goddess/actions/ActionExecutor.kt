@@ -140,7 +140,18 @@ object ActionExecutor {
             a.optString("pkg").takeIf { it.isNotBlank() }?.let { i.setPackage(it) }
             ctx.startActivity(i); "✅ Opened $act"
         }.getOrElse { "❌ Intent err: ${it.message}" }
-        else -> "⚠️ Unknown tool: ${a.optString("type")}"
+        "whatsapp_send" -> {
+            val acc = HumayraAccessibilityService.instance ?: return "❌ পাঠাতে Accessibility দরকার (Settings -> Accessibility -> HUMAYRA)"
+            val app = a.optString("app").ifBlank { "whatsapp" }
+            val to = a.optString("to").ifBlank { a.optString("contact") }
+            val msg = a.optString("text").ifBlank { a.optString("message") }
+            if (to.isBlank() || msg.isBlank()) return "❌ গন্তব্য বা বার্তা নেই"
+            openApp(ctx, app); delay(1800)
+            if (acc.tapByText("Search") == true || acc.tapByText("সার্চ") == true) { delay(700); acc.typeText(to); delay(1400); acc.tapByText(to); delay(1500) }
+            acc.typeText(msg); delay(500)
+            if (acc.tapByText("Send") == true || acc.tapByText("পাঠান") == true) "✅ $app -> $to" else "⚠️ লেখা হয়েছে, Send পাওয়া যায়নি"
+        }
+        else -> if (tp.isBlank()) "⚠️ type নেই: ${a.toString().take(70)}" else "⚠️ Unknown tool: $tp"
     }
     }
     private fun saveAndPreviewSite(ctx: Context, name: String, html: String, cb: ActionCallbacks): String {
