@@ -113,7 +113,7 @@ class HumayraSession(
         if (!cfg.masterEnabled) { ui = ui.copy(status = "Standby", caption = "Master Switch OFF আছে।"); return }
         ui = ui.copy(status = "Thinking...", caption = "...", logs = ""); mem.appendHistory("user", text); job?.cancel()
         job = act.lifecycleScope.launch {
-            Router.route(text)?.let { rt ->
+            LocalBrain.think(act, text)?.let { rt ->
                 if (rt.question != null) { mem.appendHistory("assistant", rt.question!!); ui = ui.copy(status = "প্রশ্ন", caption = rt.question); speak(rt.question!!); return@launch }
                 val t0 = SystemClock.uptimeMillis()
                 val out = ToolBus.run(act, rt.calls, cfg)

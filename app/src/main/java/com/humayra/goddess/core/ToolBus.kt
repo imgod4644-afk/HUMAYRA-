@@ -52,6 +52,14 @@ object ToolBus {
             "open_app" -> DeviceTools.openApp(ctx, c.args["name"].orEmpty())
             "image" -> MediaTools.image(ctx, c.args["prompt"].orEmpty())
 
+            "app_index" -> AppIndex.stats(ctx)
+            "force_stop" -> {
+                val q = c.args["name"].orEmpty()
+                val hit = AppIndex.find(ctx, q).firstOrNull() ?: return "❌ '" + q + "' নেই"
+                if (!ShizukuBridge.hasPermission()) return "⚠️ জোর বন্ধে Shizuku দরকার"
+                ShizukuBridge.forceStop(ctx, hit.pkg)
+                "🛑 " + hit.label + " বন্ধ"
+            }
             "selfcheck" -> {
                 val r = mutableListOf<String>()
                 fun t(n: String, ok: Boolean) { r.add((if (ok) "✅ " else "❌ ") + n) }

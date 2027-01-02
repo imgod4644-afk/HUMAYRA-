@@ -12,7 +12,7 @@ object Router {
         "file_list" to "file_list", "file_find" to "file_find",
         "remind_in" to "remind_in", "open" to "open_app", "close" to "app_close",
         "list" to "app_list", "back" to "back", "home" to "home", "recents" to "recents",
-        "selfcheck" to "selfcheck"
+        "selfcheck" to "selfcheck", "app_index" to "app_index"
     )
 
     private val onW = Regex("\\bon\\b|জ্বাল|চালু")
@@ -35,7 +35,7 @@ object Router {
         val tool = map[i.action] ?: return null
         lastTool = tool
         val risk = when (i.action) {
-            "battery", "storage", "ram", "temp", "network", "note_read", "file_list", "file_find", "app_list", "selfcheck" -> Risk.READ
+            "battery", "storage", "ram", "temp", "network", "note_read", "file_list", "file_find", "app_list", "selfcheck", "app_index" -> Risk.READ
             "close", "remind_in" -> Risk.CONFIRM
             else -> Risk.REVERSIBLE
         }

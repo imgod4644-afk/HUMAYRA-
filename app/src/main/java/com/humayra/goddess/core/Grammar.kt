@@ -26,6 +26,7 @@ object Grammar {
         Rule("READ", "ram", Regex("\\bram\\b|মেমরি")),
         Rule("READ", "temp", Regex("তাপ|গরম|temperature")),
         Rule("READ", "network", Regex("নেট|ইন্টারনেট|wifi|ওয়াইফাই")),
+        Rule("READ", "app_index", Regex("কত ?অ্যাপ|অ্যাপ কয়টা|app count|মোট অ্যাপ")),
         Rule("READ", "selfcheck", Regex("সেলফ ?টেস্ট|self ?test|selftest|নিজেকে পরীক্ষা")),
         Rule("READ", "screenshot", Regex("স্ক্রিনশট|screenshot")),
         Rule("READ", "screen", Regex("স্ক্রিনে কী|পর্দায় কী|স্ক্রিন পড়")),
