@@ -52,6 +52,11 @@ object ToolBus {
             "open_app" -> DeviceTools.openApp(ctx, c.args["name"].orEmpty())
             "image" -> MediaTools.image(ctx, c.args["prompt"].orEmpty())
 
+            "type_visible" -> Input.visible(ctx, c.args["text"].orEmpty())
+            "type_paste" -> Input.paste(ctx, c.args["text"].orEmpty())
+            "sh" -> if (Bridge.alive()) Bridge.post("/sh", "{\"cmd\":\"" + (c.args["cmd"].orEmpty().replace("\"", "\\\"")) + "\"}")
+                    else if (ShizukuBridge.hasPermission()) ShizukuBridge.runShell(ctx, c.args["cmd"].orEmpty()).getOrElse { it.message ?: "err" }
+                    else "⚠️ শেলের জন্য Shizuku বা Termux ব্রিজ দরকার"
             "app_index" -> AppIndex.stats(ctx)
             "force_stop" -> {
                 val q = c.args["name"].orEmpty()

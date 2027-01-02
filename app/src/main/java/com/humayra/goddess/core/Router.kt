@@ -12,7 +12,7 @@ object Router {
         "file_list" to "file_list", "file_find" to "file_find",
         "remind_in" to "remind_in", "open" to "open_app", "close" to "app_close",
         "list" to "app_list", "back" to "back", "home" to "home", "recents" to "recents",
-        "selfcheck" to "selfcheck", "app_index" to "app_index"
+        "selfcheck" to "selfcheck", "app_index" to "app_index", "type_visible" to "type_visible", "type_paste" to "type_paste", "sh" to "sh"
     )
 
     private val onW = Regex("\\bon\\b|জ্বাল|চালু")
