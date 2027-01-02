@@ -3,6 +3,7 @@ package com.humayra.goddess.core
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import com.humayra.goddess.shizuku.ShizukuBridge
 import kotlinx.coroutines.delay
 
 /** লেখার দুই গতি: দৃশ্যমান (মানুষের মতো) আর নীরব পেস্ট (দ্রুততম)। */

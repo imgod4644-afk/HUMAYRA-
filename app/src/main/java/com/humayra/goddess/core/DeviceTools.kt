@@ -134,3 +134,4 @@ object DeviceTools {
         AppResolve.bump(ctx, top.pkg)
         return "✅ " + top.label
     }
+}

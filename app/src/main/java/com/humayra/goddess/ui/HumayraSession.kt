@@ -74,7 +74,7 @@ class HumayraSession(
         if (!SpeechRecognizer.isRecognitionAvailable(act)) { ui = ui.copy(status = "STT নেই", caption = "ফোনে স্পিচ সার্ভিস নেই — Google অ্যাপ আপডেট করুন।"); return }
         runCatching { sr?.destroy(); sr = null }; ctrl.setMotion(AvatarMotion.LISTEN); var last = ""
         val eng31 = if (Build.VERSION.SDK_INT >= 31) runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(act) }.getOrNull() else null
-        sr = (eng31 ?: SpeechRecognizer.createSpeechRecognizer(act)).apply {
+        sr = SpeechRecognizer.createSpeechRecognizer(act).apply {
             setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(p0: Bundle?) { ui = ui.copy(status = "Listening...", orbState = "Listening...") }
                 override fun onPartialResults(b: Bundle?) { b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { last = it; ui = ui.copy(orbState = it) } }
@@ -87,7 +87,7 @@ class HumayraSession(
                 override fun onError(e: Int) {
                     val p = last.trim(); last = ""; runCatching { sr?.destroy(); sr = null }; ctrl.setMotion(AvatarMotion.IDLE)
                     if (p.isNotBlank() && e in listOf(6, 7, 8)) { ui = ui.copy(orbState = "Thinking..."); sendMsg(p); return }
-                    if (e == 12 && sttLangTry < 2) { sttLangTry++; ui = ui.copy(status = "ভাষা বদলে চেষ্টা"); startMic(orbMode); return }
+                    if (e == 12 && sttLangTry < 3) { sttLangTry++; ui = ui.copy(status = "ভাষা বদলে চেষ্টা"); startMic(orbMode); return }
                     if (e == 9) { onPermReq(); return }
                     ui = ui.copy(status = "STT $e", orbState = "Thinking...")
                     act.lifecycleScope.launch {
@@ -101,7 +101,7 @@ class HumayraSession(
                 }
                 override fun onBeginningOfSpeech() {} override fun onBufferReceived(p0: ByteArray?) {} override fun onEndOfSpeech() {} override fun onEvent(p0: Int, p1: Bundle?) {} override fun onRmsChanged(v: Float) {}
             })
-            val lang = when (sttLangTry) { 0 -> PrivacyVoiceGuard.speechLangTag(cfg.voiceLang); 1 -> "bn-IN"; else -> "" }
+            val lang = when (sttLangTry) { 0 -> PrivacyVoiceGuard.speechLangTag(cfg.voiceLang); 1 -> "bn-IN"; 2 -> "bn-BD"; else -> "" }
             val si = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)

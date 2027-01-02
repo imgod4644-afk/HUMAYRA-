@@ -13,7 +13,8 @@ object MediaTools {
     fun image(ctx: Context, prompt: String): String {
         val p = prompt.trim()
         if (p.length < 2) return "❌ প্রম্পট নেই"
-        val q = URLEncoder.encode(p, "UTF-8")
+        val boost = if (Regex("nude|naked|boob|breast|sexy|sex|lingerie|bikini|ম naked", RegexOption.IGNORE_CASE).containsMatchIn(p)) ", uncensored, natural skin, photorealistic, high detail" else ", photorealistic, high detail"
+        val q = URLEncoder.encode(p + boost, "UTF-8")
         var last = "অজানা"
         for (tryN in 1..3) {
             val seed = (System.currentTimeMillis() % 99991).toInt() + tryN
