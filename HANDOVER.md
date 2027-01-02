@@ -59,3 +59,8 @@ N3 টাইমলাইন/HUD
 - Wi-Fi মনিটর মোড ফোনের চিপে হয় না।
 - GPU hashcat, Docker ফোনে নেই।
 - Play Integrity-নির্ভর অ্যাপ মড করা কষ্টকর।
+
+## ২ জানুয়ারি — সেশন সমাপ্তির আগে
+- শেষ সবুজ: 8639922
+- যাচাইহীন: Input.kt, Bridge.kt, type/sh টুল, app_index, LocalBrain
+- RESUME.md লেখা হয়েছে — নতুন চ্যাট ওখান থেকেই শুরু
