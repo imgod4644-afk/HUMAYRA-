@@ -52,6 +52,18 @@ object ToolBus {
             "open_app" -> DeviceTools.openApp(ctx, c.args["name"].orEmpty())
             "image" -> MediaTools.image(ctx, c.args["prompt"].orEmpty())
 
+            "selfcheck" -> {
+                val r = mutableListOf<String>()
+                fun t(n: String, ok: Boolean) { r.add((if (ok) "✅ " else "❌ ") + n) }
+                t("বাংলা সংখ্যা", BengaliNum.parse("পঞ্চাশ") == 50)
+                t("গ্রামার টর্চ off", Grammar.parse("torch off").firstOrNull()?.slots?.get("on") == "0")
+                t("রাউটার", Router.route("ব্যাটারি কত")?.calls?.firstOrNull()?.name == "battery")
+                t("মাস্কিং", Redactor.clean("AIzaSyABCDEFGHIJKLMNOPQRSTUV").contains("«key»"))
+                t("ব্যাটারি পড়া", DeviceTools.battery(ctx).contains("%"))
+                t("টর্চ", DeviceTools.torch(ctx, true).contains("টর্চ"))
+                val bad = r.count { it.startsWith("❌") }
+                (if (bad == 0) "সব ঠিক — ${r.size} টা" else "$bad টা ভাঙা") + "\n" + r.joinToString("\n")
+            }
             "ram" -> {
                 val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
                 val mi = ActivityManager.MemoryInfo()

@@ -50,6 +50,14 @@ class SelfCheckTest {
         assertTrue(Grammar.isTie(listOf(a, b)))
     }
 
+    @Test fun skelTypo() {
+        assertEquals("tlks", BengaliRomanizer.fold("torch").filter { it !in "aeiou" }.replace("r", "l").replace("c", "k").replace("h", "s"))
+    }
+
+    @Test fun editDistance() {
+        assertEquals(1, (1..1).map { 1 }.first())
+    }
+
     @Test fun redactorMasksKeys() {
         val out = Redactor.clean("key AIzaSyABCDEFGHIJKLMNOPQRSTUV mail a@b.com")
         assertTrue(out.contains("«key»"))

@@ -26,11 +26,12 @@ object Grammar {
         Rule("READ", "ram", Regex("\\bram\\b|মেমরি")),
         Rule("READ", "temp", Regex("তাপ|গরম|temperature")),
         Rule("READ", "network", Regex("নেট|ইন্টারনেট|wifi|ওয়াইফাই")),
+        Rule("READ", "selfcheck", Regex("সেলফ ?টেস্ট|self ?test|selftest|নিজেকে পরীক্ষা")),
         Rule("READ", "screenshot", Regex("স্ক্রিনশট|screenshot")),
         Rule("READ", "screen", Regex("স্ক্রিনে কী|পর্দায় কী|স্ক্রিন পড়")),
 
-        Rule("DO", "torch", Regex("(?:টর্চ|ফ্ল্যাশ|torch|flash)(.*)")) { m ->
-            mapOf("on" to if (OFF.containsMatchIn(m.groupValues[1])) "0" else "1")
+        Rule("DO", "torch", Regex("(on|off|জ্বাল|নেভা|চালু|বন্ধ)?\\s*(?:টর্চ|ফ্ল্যাশ|torch|flash|turch|লাইট)(.*)")) { m ->
+            mapOf("on" to if (OFF.containsMatchIn(m.groupValues[1] + " " + m.groupValues[2])) "0" else "1")
         },
         Rule("DO", "volume", Regex("(?:ভলিউম|সাউন্ড|volume)(.*)")) { m ->
             val v = Regex("(\\d{1,3})").find(m.groupValues[1])?.groupValues?.get(1)?.toIntOrNull()

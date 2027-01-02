@@ -27,6 +27,7 @@ class HumayraSession(
     var ui by mutableStateOf(PortraitUiState()); var tts: TextToSpeech? = null; var ttsReady = false
     private var sr: SpeechRecognizer? = null; private var job: Job? = null
     private var pendingConfirm: (() -> Unit)? = null; private var greeted = false
+    private var sttLangTry = 0
     fun syncUi() {
         val t = PhoneDoctorTelemetry.collect(act, false)
         val h = if (cfg.decoyActive) listOf("assistant: Welcome! Ask me anything.") else mem.getHistory().takeLast(24).map { "${it.role}: ${it.text}" }
@@ -86,6 +87,7 @@ class HumayraSession(
                 override fun onError(e: Int) {
                     val p = last.trim(); last = ""; runCatching { sr?.destroy(); sr = null }; ctrl.setMotion(AvatarMotion.IDLE)
                     if (p.isNotBlank() && e in listOf(6, 7, 8)) { ui = ui.copy(orbState = "Thinking..."); sendMsg(p); return }
+                    if (e == 12 && sttLangTry < 2) { sttLangTry++; ui = ui.copy(status = "ভাষা বদলে চেষ্টা"); startMic(orbMode); return }
                     if (e == 9) { onPermReq(); return }
                     ui = ui.copy(status = "STT $e", orbState = "Thinking...")
                     act.lifecycleScope.launch {
@@ -99,7 +101,12 @@ class HumayraSession(
                 }
                 override fun onBeginningOfSpeech() {} override fun onBufferReceived(p0: ByteArray?) {} override fun onEndOfSpeech() {} override fun onEvent(p0: Int, p1: Bundle?) {} override fun onRmsChanged(v: Float) {}
             })
-            startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_LANGUAGE, PrivacyVoiceGuard.speechLangTag(cfg.voiceLang)))
+            val lang = when (sttLangTry) { 0 -> PrivacyVoiceGuard.speechLangTag(cfg.voiceLang); 1 -> "bn-IN"; else -> "" }
+            val si = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            if (lang.isNotBlank()) si.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+            startListening(si)
         }
     }
     fun sendMsg(text: String, img: ByteArray? = null) {
@@ -116,7 +123,7 @@ class HumayraSession(
                 Latency.lastFastMs = ms
                 val cap = if (bad.isEmpty()) out.joinToString(" • ") else (if (okc > 0) "✅ $okc · ⚠️ ${bad.size}\n" else "") + bad.joinToString("\n")
                 mem.appendHistory("assistant", cap); syncUi(); ui = ui.copy(status = "⚡ ${ms}ms", caption = cap)
-                speak(cap); return@launch
+                speak(cap.replace(Regex("\\(\\d+ms\\)"), "")); return@launch
             }
             FastPath.match(act, text)?.let { fp ->
                 val t0 = SystemClock.uptimeMillis()
@@ -151,7 +158,7 @@ class HumayraSession(
                     if (cap.isBlank()) cap = when { bad.isEmpty() -> "✅ $okc টা কাজ হয়েছে"; okc == 0 -> bad.first(); else -> "✅ $okc হয়েছে · ⚠️ ${bad.size} আটকে গেছে" }
                     if (bad.isNotEmpty()) cap = cap + "\n" + bad.joinToString("\n")
                 } else if (cap.isBlank()) cap = "আবার বলো?"
-                mem.appendHistory("assistant", cap); syncUi(); ui = ui.copy(caption = cap); speak(p.voiceText.ifBlank { cap })
+                mem.appendHistory("assistant", cap); syncUi(); ui = ui.copy(caption = cap); speak(p.voiceText.ifBlank { cap }.replace(Regex("\\(\\d+ms\\)"), ""))
                 val endTag = raw.contains("<status", true) && (raw.contains("complete", true) || raw.contains("wait_for_user_need", true)); if (endTag || (!p.needsContinue && logs.isEmpty()) || step == 5) break
                 delay(650); cur = "Tool results: ${logs.joinToString(" | ")}. Continue or give verified summary."
             }

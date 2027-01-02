@@ -120,35 +120,17 @@ object DeviceTools {
     }
 
     fun openApp(ctx: Context, name: String): String {
-        val parts = name.split(searchRx)
-        val appPart = parts[0].trim()
-        val qPart = if (parts.size > 1) parts[1].trim() else ""
-        val q = normName(appPart)
-        if (q.isEmpty()) return "❌ নাম বুঝিনি: $name"
-        val idx = index(ctx).filter { it.first.isNotEmpty() }
-        if (idx.isEmpty()) { cache = null; return "❌ অ্যাপ-তালিকা পড়া গেল না" }
-        val qRaw = appPart.lowercase().trim()
-        val hit = idx.firstOrNull { it.first == q }
-            ?: idx.firstOrNull { it.second == qRaw }
-            ?: idx.filter { it.first.contains(q) }.minByOrNull { it.first.length }
-            ?: idx.filter { q.contains(it.first) }.maxByOrNull { it.first.length }
-            ?: idx.minByOrNull { dist(it.first, q) }?.takeIf { dist(it.first, q) <= 2 }
-        if (hit == null) { cache = null; return "❌ $name নামে অ্যাপ নেই" }
-        val pkg = hit.third
-        val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return "❌ খোলা যায় না"
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ctx.startActivity(i)
-        val lbl = runCatching {
-            ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
-        }.getOrDefault(pkg)
-        if (qPart.isNotBlank()) {
-            val url = if (pkg.contains("youtube")) "https://www.youtube.com/results?search_query=" + Uri.encode(qPart)
-                      else "https://www.google.com/search?q=" + Uri.encode(qPart)
-            runCatching {
-                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-            return "📱 $lbl • 🔎 $qPart"
+        val q = name.trim()
+        if (q.isBlank()) return "❌ কোন অ্যাপ?"
+        val hits = AppResolve.resolve(ctx, q)
+        if (hits.isEmpty()) return "❌ '" + q + "' পাইনি"
+        val top = hits.first()
+        if (hits.size >= 2 && top.score - hits[1].score <= 10) {
+            AppResolve.remember(hits)
+            return "🤔 কোনটা? " + hits.mapIndexed { i, h -> (i + 1).toString() + ". " + h.label }.joinToString("  ")
         }
-        return "📱 খুললাম: $lbl"
+        val li = ctx.packageManager.getLaunchIntentForPackage(top.pkg) ?: return "❌ " + top.label + " খোলা যায় না"
+        li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(li)
+        AppResolve.bump(ctx, top.pkg)
+        return "✅ " + top.label
     }
-}
