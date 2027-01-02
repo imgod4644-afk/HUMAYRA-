@@ -29,23 +29,23 @@ object Grammar {
         Rule("READ", "screenshot", Regex("স্ক্রিনশট|screenshot")),
         Rule("READ", "screen", Regex("স্ক্রিনে কী|পর্দায় কী|স্ক্রিন পড়")),
 
-        Rule("DO", "torch", Regex("টর্চ|ফ্ল্যাশ|torch|flash")) { m ->
-            mapOf("on" to if (OFF.containsMatchIn(m.value)) "0" else "1")
+        Rule("DO", "torch", Regex("(?:টর্চ|ফ্ল্যাশ|torch|flash)(.*)")) { m ->
+            mapOf("on" to if (OFF.containsMatchIn(m.groupValues[1])) "0" else "1")
         },
-        Rule("DO", "volume", Regex("ভলিউম|সাউন্ড|volume")) { m ->
-            val v = Regex("(\\d{1,3})").find(m.value)?.groupValues?.get(1)?.toIntOrNull()
+        Rule("DO", "volume", Regex("(?:ভলিউম|সাউন্ড|volume)(.*)")) { m ->
+            val v = Regex("(\\d{1,3})").find(m.groupValues[1])?.groupValues?.get(1)?.toIntOrNull()
             when {
                 v != null -> mapOf("pct" to v.coerceIn(0, 100).toString())
-                Regex("মিউট|চুপ|mute").containsMatchIn(m.value) -> mapOf("pct" to "0")
-                Regex("কমা|কমাও|down").containsMatchIn(m.value) -> mapOf("delta" to "-15")
+                Regex("মিউট|চুপ|mute").containsMatchIn(m.groupValues[1]) -> mapOf("pct" to "0")
+                Regex("কমা|কমাও|down").containsMatchIn(m.groupValues[1]) -> mapOf("delta" to "-15")
                 else -> mapOf("delta" to "15")
             }
         },
-        Rule("DO", "brightness", Regex("উজ্জ্বল|ব্রাইটনেস|brightness")) { m ->
-            mapOf("pct" to (Regex("(\\d{1,3})").find(m.value)?.groupValues?.get(1)?.toIntOrNull() ?: 60).toString())
+        Rule("DO", "brightness", Regex("(?:উজ্জ্বল|ব্রাইটনেস|brightness)(.*)")) { m ->
+            mapOf("pct" to (Regex("(\\d{1,3})").find(m.groupValues[1])?.groupValues?.get(1)?.toIntOrNull() ?: 60).toString())
         },
-        Rule("DO", "dnd", Regex("ডু নট|dnd|বিরক্ত করো না")) { m ->
-            mapOf("on" to if (OFF.containsMatchIn(m.value)) "0" else "1")
+        Rule("DO", "dnd", Regex("(?:ডু নট|dnd|বিরক্ত করো না)(.*)")) { m ->
+            mapOf("on" to if (OFF.containsMatchIn(m.groupValues[1])) "0" else "1")
         },
 
         Rule("APP", "open", Regex("(?:খোল|ওপেন|open|চালু কর)\\s+(.{2,30})")) { m ->
@@ -63,7 +63,7 @@ object Grammar {
             mapOf("label" to m.groupValues[1].trim())
         },
         Rule("SCREEN", "scroll", Regex("স্ক্রল|scroll|নিচে নামাও")) { m ->
-            mapOf("dir" to if (Regex("উপরে|up").containsMatchIn(m.value)) "up" else "down")
+            mapOf("dir" to if (Regex("উপরে|up").containsMatchIn(m.groupValues[1])) "up" else "down")
         },
 
         Rule("NOTE", "add", Regex("(?:নোট|note)\\s*(?:লেখ|কর|add)\\s*(.*)")) { m ->
