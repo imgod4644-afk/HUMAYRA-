@@ -58,12 +58,16 @@ jobs:
           BT=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | head -8
           "$BT/zipalign" -c -P 16 -v 4 app/build/outputs/apk/release/app-release.apk | tail -2
+      - name: Name APK per build
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/HUMAYRA-build-${{ github.run_number }}.apk"
       - name: Publish APK to Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: HUMAYRA build ${{ github.run_number }}
-          files: app/build/outputs/apk/release/app-release.apk
+          files: out/*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: HUMAYRA-Debug-APK
